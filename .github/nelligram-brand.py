@@ -195,11 +195,13 @@ write_res(f"{app_res}/mipmap-anydpi-v26/nelligram_launcher_round.xml", adaptive)
 patch(
     "TMessagesProj_App/src/main/AndroidManifest.xml",
     [
+        # the library's config/debug/AndroidManifest_SDK23.xml sets its own
+        # icon, so the app manifest has to claim those attributes explicitly
         ('<application android:name="org.telegram.messenger.ApplicationLoaderImpl" tools:replace="name">',
          '<application android:name="org.telegram.messenger.ApplicationLoaderImpl"\n'
          '        android:icon="@mipmap/nelligram_launcher"\n'
          '        android:roundIcon="@mipmap/nelligram_launcher_round"\n'
-         '        tools:replace="name">'),
+         '        tools:replace="name,android:icon,android:roundIcon">'),
     ],
 )
 
