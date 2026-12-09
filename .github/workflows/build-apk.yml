@@ -61,6 +61,9 @@ jobs:
           df -h /
 
       - name: brand patch
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: python3 .github/nelligram-brand.py
 
       - name: build
@@ -87,7 +90,12 @@ jobs:
         with:
           tag_name: apk-${{ github.run_number }}
           name: NelliGram apk ${{ github.run_number }}
-          body: debug build from master
+          body: |
+            Early build of NelliGram, a Telegram fork with a WhatsApp-style interface.
+
+            Cannot sign in yet: it carries Telegram's own api_id, which their servers only accept from the official app signature. A personal api_id is pending, then a new APK follows.
+
+            Debug build, arm64 only, Android 6 and up, package org.telegram.messenger.beta.
           files: NelliGram.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
