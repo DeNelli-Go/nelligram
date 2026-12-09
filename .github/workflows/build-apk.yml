@@ -93,7 +93,7 @@ jobs:
           body: |
             Early build of NelliGram, a Telegram fork with a WhatsApp-style interface.
 
-            Cannot sign in yet: it carries Telegram's own api_id, which their servers only accept from the official app signature. A personal api_id is pending, then a new APK follows.
+            This build ships its own Telegram api_id, which is the piece the login step needs. Test signing in with your number and report anything that breaks.
 
             Debug build, arm64 only, Android 6 and up, package org.telegram.messenger.beta.
           files: NelliGram.apk
