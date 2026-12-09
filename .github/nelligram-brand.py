@@ -3,9 +3,10 @@
 
 Runs before the Android build and rewrites a few upstream files so the APK
 ships as NelliGram with a WhatsApp-style look: app name, teal header, green
-accent and bubbles, cream chat background. Every change is a plain text
-substitution; the script fails loudly if an anchor is missing so a silent
-no-op build is impossible.
+accent and bubbles, cream chat background, WhatsApp-grey chat list text, and
+an N-on-green launcher icon. Every change is a plain text substitution; the
+script fails loudly if an anchor is missing so a silent no-op build is
+impossible.
 """
 import pathlib
 import sys
@@ -78,6 +79,12 @@ patch(
          "defaultColors[key_chat_messagePanelIcons] = 0xff54656f;"),
         ("defaultColors[key_chat_messagePanelCursor] = 0xff54a1db;",
          "defaultColors[key_chat_messagePanelCursor] = 0xff25d366;"),
+        ("defaultColors[key_chats_message] = 0xff75787A;",
+         "defaultColors[key_chats_message] = 0xff667781;"),
+        ("defaultColors[key_chats_date] = 0xff848688;",
+         "defaultColors[key_chats_date] = 0xff667781;"),
+        ("defaultColors[key_divider] = 0xffd9d9d9;",
+         "defaultColors[key_divider] = 0xffededed;"),
     ],
 )
 
@@ -101,6 +108,120 @@ patch(
          'abiFilters "arm64-v8a"'),
     ],
 )
+
+# 5. launcher icon: green circle, white chat bubble, green N. Drawn as vector
+#    drawables so no binary files are needed; the adaptive icon reuses the
+#    same shapes over a solid green background.
+GREEN = "#25D366"
+WHITE = "#FFFFFF"
+BUBBLE = (
+    "M32,34 H76 A12,12 0 0 1 88,46 V62 A12,12 0 0 1 76,74 H40 L28,84 L30,74 H32 "
+    "A12,12 0 0 1 20,62 V46 A12,12 0 0 1 32,34 Z"
+)
+LETTER_N = [
+    "M40,42 h6 v24 h-6 Z",
+    "M62,42 h6 v24 h-6 Z",
+    "M40,42 L46,42 L68,66 L62,66 Z",
+]
+CIRCLE = "M0,54 A54,54 0 1 1 108,54 A54,54 0 1 1 0,54 Z"
+SQUARE = "M0,0 h108 v108 h-108 Z"
+
+XML_HEAD = (
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+    '    android:width="108dp"\n'
+    '    android:height="108dp"\n'
+    '    android:viewportWidth="108"\n'
+    '    android:viewportHeight="108">\n'
+)
+XML_TAIL = "</vector>\n"
+
+
+def path(fill, data):
+    return f'    <path android:fillColor="{fill}" android:pathData="{data}"/>\n'
+
+
+def bubble_paths(indent):
+    body = "".join(path(WHITE, BUBBLE) + "".join(path(GREEN, n) for n in LETTER_N))
+    return "".join("    " + line + "\n" for line in body.strip().splitlines())
+
+
+def vector_full():
+    """Legacy icon: green disc with the bubble on top."""
+    return XML_HEAD + path(GREEN, CIRCLE) + bubble_paths(0) + XML_TAIL
+
+
+def vector_background():
+    return XML_HEAD + path(GREEN, SQUARE) + XML_TAIL
+
+
+def vector_foreground():
+    """Adaptive foreground: bubble inside the 66% safe zone."""
+    inner = bubble_paths(0)
+    return (
+        XML_HEAD
+        + '    <group android:pivotX="54" android:pivotY="54"\n'
+        + '        android:scaleX="0.78" android:scaleY="0.78">\n'
+        + "".join("    " + line + "\n" for line in inner.strip().splitlines())
+        + "    </group>\n"
+        + XML_TAIL
+    )
+
+
+def write_res(rel, content):
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(content, encoding="utf-8")
+    changes.append(f"{rel}: wrote {len(content)} bytes")
+
+
+app_res = "TMessagesProj_App/src/main/res"
+write_res(f"{app_res}/mipmap-anydpi/nelligram_launcher.xml", vector_full())
+write_res(f"{app_res}/mipmap-anydpi/nelligram_launcher_round.xml", vector_full())
+write_res(f"{app_res}/drawable/nelligram_icon_bg.xml", vector_background())
+write_res(f"{app_res}/drawable/nelligram_icon_fg.xml", vector_foreground())
+
+adaptive = (
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+    '    <background android:drawable="@drawable/nelligram_icon_bg"/>\n'
+    '    <foreground android:drawable="@drawable/nelligram_icon_fg"/>\n'
+    "</adaptive-icon>\n"
+)
+write_res(f"{app_res}/mipmap-anydpi-v26/nelligram_launcher.xml", adaptive)
+write_res(f"{app_res}/mipmap-anydpi-v26/nelligram_launcher_round.xml", adaptive)
+
+# the default launcher alias inherits the application icon, so set it there
+patch(
+    "TMessagesProj_App/src/main/AndroidManifest.xml",
+    [
+        ('<application android:name="org.telegram.messenger.ApplicationLoaderImpl" tools:replace="name">',
+         '<application android:name="org.telegram.messenger.ApplicationLoaderImpl"\n'
+         '        android:icon="@mipmap/nelligram_launcher"\n'
+         '        android:roundIcon="@mipmap/nelligram_launcher_round"\n'
+         '        tools:replace="name">'),
+    ],
+)
+
+# 6. Telegram API credentials from the build environment (repo secrets)
+#    Telegram only accepts its own api_id from its own app signature, so a
+#    fork must ship its own pair. Values stay in the repo secrets, never here.
+import os
+
+api_id = os.environ.get("TELEGRAM_API_ID", "").strip()
+api_hash = os.environ.get("TELEGRAM_API_HASH", "").strip()
+if api_id and api_hash:
+    patch(
+        "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java",
+        [
+            ("public static int APP_ID = 4;",
+             "public static int APP_ID = " + api_id + ";"),
+            ('public static String APP_HASH = "014b35b6184100b085b0d0572f9b5103";',
+             'public static String APP_HASH = "' + api_hash + '";'),
+        ],
+    )
+else:
+    print("warning: TELEGRAM_API_ID / TELEGRAM_API_HASH not set, keeping upstream credentials")
 
 print("nelligram brand patch applied:")
 for c in changes:
