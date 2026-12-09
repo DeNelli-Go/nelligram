@@ -2,9 +2,10 @@
 """NelliGram branding pass.
 
 Runs before the Android build and rewrites a few upstream files so the APK
-ships as NelliGram with a WhatsApp-style colour scheme. Every change is a
-plain text substitution; the script fails loudly if an anchor is missing so a
-silent no-op build is impossible.
+ships as NelliGram with a WhatsApp-style look: app name, teal header, green
+accent and bubbles, cream chat background. Every change is a plain text
+substitution; the script fails loudly if an anchor is missing so a silent
+no-op build is impossible.
 """
 import pathlib
 import sys
@@ -22,7 +23,7 @@ def patch(relpath, pairs):
         if old not in text:
             sys.exit(f"anchor not found in {relpath}: {old[:70]}")
         text = text.replace(old, new)
-        changes.append(f"{relpath}: {old.strip()[:60]} -> {new.strip()[:60]}")
+        changes.append(f"{relpath}: {old.strip()[:58]} -> {new.strip()[:58]}")
     p.write_text(text, encoding="utf-8")
 
 
@@ -39,7 +40,7 @@ resdir.mkdir(parents=True, exist_ok=True)
 )
 changes.append("TMessagesProj_App/src/main/res/values/nelligram.xml: app label NelliGram")
 
-# 2. WhatsApp-style colours
+# 2. colours: WhatsApp palette
 patch(
     "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ThemeColors.java",
     [
@@ -73,10 +74,26 @@ patch(
          "defaultColors[key_chat_inReplyLine] = 0xff25d366;"),
         ("defaultColors[key_chat_messagePanelBackground] = 0xffffffff;",
          "defaultColors[key_chat_messagePanelBackground] = 0xfff0f0f0;"),
+        ("defaultColors[key_chat_messagePanelIcons] = 0xff8e959b;",
+         "defaultColors[key_chat_messagePanelIcons] = 0xff54656f;"),
+        ("defaultColors[key_chat_messagePanelCursor] = 0xff54a1db;",
+         "defaultColors[key_chat_messagePanelCursor] = 0xff25d366;"),
     ],
 )
 
-# 3. arm64 only: the native build is four times faster and phones are arm64
+# 3. chat background: the default accent normally falls back to Telegram's
+# wallpaper image; let the accent colours through and paint them cream.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java",
+    [
+        ("if (firstAccentIsDefault && themeAccent.id == DEFALT_THEME_ACCENT_ID) {",
+         "if (false) {"),
+        ("0xFFbad89d", "0xFFECE5DD"),
+        ("0xFFe2dea7", "0xFFECE5DD"),
+    ],
+)
+
+# 4. arm64 only: the native build is four times faster and phones are arm64
 patch(
     "TMessagesProj_App/build.gradle",
     [
