@@ -176,8 +176,8 @@ def write_res(rel, content):
 
 
 app_res = "TMessagesProj_App/src/main/res"
-write_res(f"{app_res}/mipmap-anydpi/nelligram_launcher.xml", vector_full())
-write_res(f"{app_res}/mipmap-anydpi/nelligram_launcher_round.xml", vector_full())
+write_res(f"{app_res}/mipmap-anydpi/ic_launcher.xml", vector_full())
+write_res(f"{app_res}/mipmap-anydpi/ic_launcher_round.xml", vector_full())
 write_res(f"{app_res}/drawable/nelligram_icon_bg.xml", vector_background())
 write_res(f"{app_res}/drawable/nelligram_icon_fg.xml", vector_foreground())
 
@@ -188,20 +188,21 @@ adaptive = (
     '    <foreground android:drawable="@drawable/nelligram_icon_fg"/>\n'
     "</adaptive-icon>\n"
 )
-write_res(f"{app_res}/mipmap-anydpi-v26/nelligram_launcher.xml", adaptive)
-write_res(f"{app_res}/mipmap-anydpi-v26/nelligram_launcher_round.xml", adaptive)
+write_res(f"{app_res}/mipmap-anydpi-v26/ic_launcher.xml", adaptive)
+write_res(f"{app_res}/mipmap-anydpi-v26/ic_launcher_round.xml", adaptive)
 
 # the default launcher alias inherits the application icon, so set it there
 patch(
     "TMessagesProj_App/src/main/AndroidManifest.xml",
     [
-        # the library's config/debug/AndroidManifest_SDK23.xml sets its own
-        # icon, so the app manifest has to claim those attributes explicitly
+        # TMessagesProj/config/debug/AndroidManifest_SDK23.xml already sets
+        # @mipmap/ic_launcher as the icon, and the merger rejects two different
+        # values. Point at the same names, then override those resources below.
         ('<application android:name="org.telegram.messenger.ApplicationLoaderImpl" tools:replace="name">',
          '<application android:name="org.telegram.messenger.ApplicationLoaderImpl"\n'
-         '        android:icon="@mipmap/nelligram_launcher"\n'
-         '        android:roundIcon="@mipmap/nelligram_launcher_round"\n'
-         '        tools:replace="name,android:icon,android:roundIcon">'),
+         '        android:icon="@mipmap/ic_launcher"\n'
+         '        android:roundIcon="@mipmap/ic_launcher_round"\n'
+         '        tools:replace="name">'),
     ],
 )
 
