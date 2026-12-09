@@ -67,7 +67,20 @@ jobs:
         run: python3 .github/nelligram-brand.py
 
       - name: build
-        run: ./gradlew :TMessagesProj_App:assembleAfatDebug --stacktrace --no-daemon
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew :TMessagesProj_App:assembleAfatDebug --stacktrace --no-daemon 2>&1 | tee /tmp/build.log; then
+              exit 0
+            fi
+            if grep -qE 'status code 429|Could not resolve|Could not GET|Connection reset|Read timed out' /tmp/build.log; then
+              echo "::warning::dependency download failed on attempt $attempt, retrying in 60s"
+              sleep 60
+            else
+              exit 1
+            fi
+          done
+          exit 1
 
       - name: collect apk
         run: |
