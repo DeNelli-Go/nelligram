@@ -903,11 +903,7 @@ public class NelliGramUpdatesActivity extends UniversalFragment implements Notif
                     channels.add(-dialog.id);
                 }
             }
-            Collections.sort(channels, (first, second) -> {
-                final TLRPC.Dialog a = controller.getDialog(first);
-                final TLRPC.Dialog b = controller.getDialog(second);
-                return Integer.compare(b == null ? 0 : b.date, a == null ? 0 : a.date);
-            });
+            // getDialogs(0) already comes newest first, so the order is kept as it is
         } catch (Throwable ignore) {
         }
     }
@@ -929,7 +925,7 @@ public class NelliGramUpdatesActivity extends UniversalFragment implements Notif
 
     @Override
     protected CharSequence getTitle() {
-        return getString(R.string.NewsTitle);
+        return org.telegram.messenger.LocaleController.getString(R.string.NewsTitle);
     }
 
     @Override
