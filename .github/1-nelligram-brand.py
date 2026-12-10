@@ -1,0 +1,822 @@
+#!/usr/bin/env python3
+"""NelliGram branding pass.
+
+Runs before the Android build and rewrites a few upstream files so the APK
+ships as NelliGram with a WhatsApp-style look: app name, teal header, green
+accent and bubbles, cream chat background, WhatsApp-grey chat list text, and
+an N-on-green launcher icon. Every change is a plain text substitution; the
+script fails loudly if an anchor is missing so a silent no-op build is
+impossible.
+"""
+import pathlib
+import sys
+
+root = pathlib.Path(".").resolve()
+changes = []
+
+
+def patch(relpath, pairs):
+    p = root / relpath
+    if not p.exists():
+        sys.exit(f"missing file: {relpath}")
+    text = p.read_text(encoding="utf-8")
+    for old, new in pairs:
+        if old not in text:
+            sys.exit(f"anchor not found in {relpath}: {old[:70]}")
+        text = text.replace(old, new)
+        changes.append(f"{relpath}: {old.strip()[:58]} -> {new.strip()[:58]}")
+    p.write_text(text, encoding="utf-8")
+
+
+# 1. app label
+resdir = root / "TMessagesProj_App/src/main/res/values"
+resdir.mkdir(parents=True, exist_ok=True)
+(resdir / "nelligram.xml").write_text(
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    "<resources>\n"
+    '    <string name="AppName">NelliGram</string>\n'
+    '    <string name="AppNameBeta">NelliGram</string>\n'
+    '    <string name="NewsTitle">Updates</string>\n'
+    '    <string name="MainTabsContacts">Contacts</string>\n'
+    '    <string name="MainTabsChats">Chats</string>\n'
+    '    <string name="MainTabsCalls">Calls</string>\n'
+    "</resources>\n",
+    encoding="utf-8",
+)
+changes.append("TMessagesProj_App/src/main/res/values/nelligram.xml: app label NelliGram")
+
+# 2. colours: WhatsApp palette
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ThemeColors.java",
+    [
+        ("public static final int TELEGRAM_COLOR = 0xFF229AF0;",
+         "public static final int TELEGRAM_COLOR = 0xFF25D366;"),
+        ("public static final int TELEGRAM_COLOR_TEXT = 0xFF298ACF;",
+         "public static final int TELEGRAM_COLOR_TEXT = 0xFF128C7E;"),
+        ("defaultColors[key_actionBarDefault] = 0xffffffff;",
+         "defaultColors[key_actionBarDefault] = 0xff075e54;"),
+        ("defaultColors[key_actionBarDefaultIcon] = DEFAULT_BLACK_TEXT;",
+         "defaultColors[key_actionBarDefaultIcon] = 0xffffffff;"),
+        ("defaultColors[key_actionBarDefaultTitle] = DEFAULT_BLACK_TEXT;",
+         "defaultColors[key_actionBarDefaultTitle] = 0xffffffff;"),
+        ("defaultColors[key_actionBarDefaultSubtitle] = 0xff79817e;",
+         "defaultColors[key_actionBarDefaultSubtitle] = 0xffd7ece7;"),
+        ("defaultColors[key_actionBarDefaultSearch] = DEFAULT_BLACK_TEXT;",
+         "defaultColors[key_actionBarDefaultSearch] = 0xffffffff;"),
+        ("defaultColors[key_actionBarDefaultSearchPlaceholder] = 0xff79817e;",
+         "defaultColors[key_actionBarDefaultSearchPlaceholder] = 0xb3ffffff;"),
+        ("defaultColors[key_actionBarDefaultSelector] = 0x121a1d21;",
+         "defaultColors[key_actionBarDefaultSelector] = 0x1affffff;"),
+        ("defaultColors[key_chat_outBubble] = 0xffefffde;",
+         "defaultColors[key_chat_outBubble] = 0xffdcf8c6;"),
+        ("defaultColors[key_chat_outBubbleSelected] = 0xffd9f7c5;",
+         "defaultColors[key_chat_outBubbleSelected] = 0xffcdf0b2;"),
+        ("defaultColors[key_chat_inBubbleSelected] = 0xffecf7fd;",
+         "defaultColors[key_chat_inBubbleSelected] = 0xfff2f2f2;"),
+        ("defaultColors[key_chat_outReplyLine] = 0xff6eb969;",
+         "defaultColors[key_chat_outReplyLine] = 0xff128c7e;"),
+        ("defaultColors[key_chat_inReplyLine] = 0xff599fd8;",
+         "defaultColors[key_chat_inReplyLine] = 0xff25d366;"),
+        ("defaultColors[key_chat_messagePanelBackground] = 0xffffffff;",
+         "defaultColors[key_chat_messagePanelBackground] = 0xfff0f0f0;"),
+        ("defaultColors[key_chat_messagePanelIcons] = 0xff8e959b;",
+         "defaultColors[key_chat_messagePanelIcons] = 0xff54656f;"),
+        ("defaultColors[key_chat_messagePanelCursor] = 0xff54a1db;",
+         "defaultColors[key_chat_messagePanelCursor] = 0xff25d366;"),
+        ("defaultColors[key_chats_message] = 0xff75787A;",
+         "defaultColors[key_chats_message] = 0xff667781;"),
+        ("defaultColors[key_chats_date] = 0xff848688;",
+         "defaultColors[key_chats_date] = 0xff667781;"),
+        ("defaultColors[key_divider] = 0xffd9d9d9;",
+         "defaultColors[key_divider] = 0xffededed;"),
+    ],
+)
+
+# 3. chat background: the default accent normally falls back to Telegram's
+# wallpaper image; let the accent colours through and paint them cream.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java",
+    [
+        ("if (firstAccentIsDefault && themeAccent.id == DEFALT_THEME_ACCENT_ID) {",
+         "if (false) {"),
+        ("0xFFbad89d", "0xFFECE5DD"),
+        ("0xFFe2dea7", "0xFFECE5DD"),
+    ],
+)
+
+# 4. arm64 only: the native build is four times faster and phones are arm64
+patch(
+    "TMessagesProj_App/build.gradle",
+    [
+        ('abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"',
+         'abiFilters "arm64-v8a"'),
+    ],
+)
+
+# 5. launcher icon: green circle, white chat bubble, green N. Drawn as vector
+#    drawables so no binary files are needed; the adaptive icon reuses the
+#    same shapes over a solid green background.
+GREEN = "#25D366"
+WHITE = "#FFFFFF"
+BUBBLE = (
+    "M32,34 H76 A12,12 0 0 1 88,46 V62 A12,12 0 0 1 76,74 H40 L28,84 L30,74 H32 "
+    "A12,12 0 0 1 20,62 V46 A12,12 0 0 1 32,34 Z"
+)
+LETTER_N = [
+    "M40,42 h6 v24 h-6 Z",
+    "M62,42 h6 v24 h-6 Z",
+    "M40,42 L46,42 L68,66 L62,66 Z",
+]
+CIRCLE = "M0,54 A54,54 0 1 1 108,54 A54,54 0 1 1 0,54 Z"
+SQUARE = "M0,0 h108 v108 h-108 Z"
+
+XML_HEAD = (
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+    '    android:width="108dp"\n'
+    '    android:height="108dp"\n'
+    '    android:viewportWidth="108"\n'
+    '    android:viewportHeight="108">\n'
+)
+XML_TAIL = "</vector>\n"
+
+
+def path(fill, data):
+    return f'    <path android:fillColor="{fill}" android:pathData="{data}"/>\n'
+
+
+def bubble_paths(indent):
+    body = "".join(path(WHITE, BUBBLE) + "".join(path(GREEN, n) for n in LETTER_N))
+    return "".join("    " + line + "\n" for line in body.strip().splitlines())
+
+
+def vector_full():
+    """Legacy icon: green disc with the bubble on top."""
+    return XML_HEAD + path(GREEN, CIRCLE) + bubble_paths(0) + XML_TAIL
+
+
+def vector_background():
+    return XML_HEAD + path(GREEN, SQUARE) + XML_TAIL
+
+
+def vector_foreground():
+    """Adaptive foreground: bubble inside the 66% safe zone."""
+    inner = bubble_paths(0)
+    return (
+        XML_HEAD
+        + '    <group android:pivotX="54" android:pivotY="54"\n'
+        + '        android:scaleX="0.78" android:scaleY="0.78">\n'
+        + "".join("    " + line + "\n" for line in inner.strip().splitlines())
+        + "    </group>\n"
+        + XML_TAIL
+    )
+
+
+def write_res(rel, content):
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(content, encoding="utf-8")
+    changes.append(f"{rel}: wrote {len(content)} bytes")
+
+
+app_res = "TMessagesProj_App/src/main/res"
+write_res(f"{app_res}/mipmap-anydpi/ic_launcher.xml", vector_full())
+write_res(f"{app_res}/mipmap-anydpi/ic_launcher_round.xml", vector_full())
+write_res(f"{app_res}/drawable/nelligram_icon_bg.xml", vector_background())
+write_res(f"{app_res}/drawable/nelligram_icon_fg.xml", vector_foreground())
+
+adaptive = (
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+    '    <background android:drawable="@drawable/nelligram_icon_bg"/>\n'
+    '    <foreground android:drawable="@drawable/nelligram_icon_fg"/>\n'
+    "</adaptive-icon>\n"
+)
+write_res(f"{app_res}/mipmap-anydpi-v26/ic_launcher.xml", adaptive)
+write_res(f"{app_res}/mipmap-anydpi-v26/ic_launcher_round.xml", adaptive)
+
+# the default launcher alias inherits the application icon, so set it there
+patch(
+    "TMessagesProj_App/src/main/AndroidManifest.xml",
+    [
+        # TMessagesProj/config/debug/AndroidManifest_SDK23.xml already sets
+        # @mipmap/ic_launcher as the icon, and the merger rejects two different
+        # values. Point at the same names, then override those resources below.
+        ('<application android:name="org.telegram.messenger.ApplicationLoaderImpl" tools:replace="name">',
+         '<application android:name="org.telegram.messenger.ApplicationLoaderImpl"\n'
+         '        android:icon="@mipmap/ic_launcher"\n'
+         '        android:roundIcon="@mipmap/ic_launcher_round"\n'
+         '        tools:replace="name">'),
+    ],
+)
+
+# 6. WhatsApp palettes for every bundled theme. Telegram stores theme
+#    colours in assets/*.attheme as key=<signed 32-bit ARGB>, and those values
+#    override the Java defaults, so the palette has to be rewritten here.
+def _argb(hexval):
+    v = int(hexval, 16)
+    return v - 2 ** 32 if v >= 2 ** 31 else v
+
+
+DARK_PALETTE = {
+    "actionBarDefault": "0xFF1F2C34",
+    "actionBarDefaultTitle": "0xFFE9EDEF",
+    "actionBarDefaultIcon": "0xFFAEBAC1",
+    "actionBarDefaultSubtitle": "0xFF8696A0",
+    "actionBarDefaultSearch": "0xFFE9EDEF",
+    "actionBarDefaultSearchPlaceholder": "0xFF8696A0",
+    "actionBarDefaultSelector": "0x332A3942",
+    "windowBackgroundWhite": "0xFF111B21",
+    "dialogBackground": "0xFF111B21",
+    "dialogBackgroundGray": "0xFF0B141A",
+    "chats_name": "0xFFE9EDEF",
+    "chats_message": "0xFF8696A0",
+    "chats_date": "0xFF8696A0",
+    "chats_unreadCounter": "0xFF00A884",
+    "chats_unreadCounterText": "0xFFFFFFFF",
+    "chats_unreadCounterMuted": "0xFF3B4A54",
+    "divider": "0xFF111B21",
+    "glass_tabSelected": "0xFF25D366",
+    "glass_tabSelectedText": "0xFF25D366",
+    "glass_tabUnselected": "0xFF8696A0",
+    "actionBarTabActiveText": "0xFF25D366",
+    "actionBarTabText": "0xFFE9EDEF",
+    "actionBarTabSelector": "0xFF103529",
+    "actionBarTabLine": "0x00000000",
+    "actionBarTabUnread": "0xFF25D366",
+    "chat_wallpaper": "0xFF0B141A",
+    "chat_inBubble": "0xFF202C33",
+    "chat_outBubble": "0xFF005C4B",
+    "chat_inBubbleSelected": "0xFF2A3942",
+    "chat_outBubbleSelected": "0xFF025144",
+    "chat_messagePanelBackground": "0xFF1F2C34",
+    "chat_messagePanelIcons": "0xFF8696A0",
+    "chats_actionBackground": "0xFF00A884",
+}
+
+LIGHT_PALETTE = {
+    "actionBarDefault": "0xFF075E54",
+    "actionBarDefaultTitle": "0xFFFFFFFF",
+    "actionBarDefaultIcon": "0xFFFFFFFF",
+    "actionBarDefaultSubtitle": "0xFFD7ECE7",
+    "actionBarDefaultSearch": "0xFFFFFFFF",
+    "actionBarDefaultSearchPlaceholder": "0xB3FFFFFF",
+    "actionBarDefaultSelector": "0x1AFFFFFF",
+    "windowBackgroundWhite": "0xFFFFFFFF",
+    "dialogBackground": "0xFFFFFFFF",
+    "dialogBackgroundGray": "0xFFF0F0F0",
+    "chats_name": "0xFF111B21",
+    "chats_message": "0xFF667781",
+    "chats_date": "0xFF667781",
+    "chats_unreadCounter": "0xFF25D366",
+    "chats_unreadCounterText": "0xFFFFFFFF",
+    "chats_unreadCounterMuted": "0xFFBEC3C7",
+    "divider": "0xFFFFFFFF",
+    "glass_tabSelected": "0xFF25D366",
+    "glass_tabSelectedText": "0xFF008069",
+    "glass_tabUnselected": "0xFF54656F",
+    "actionBarTabActiveText": "0xFF008069",
+    "actionBarTabText": "0xFF111B21",
+    "actionBarTabSelector": "0xFFD9FDD3",
+    "actionBarTabLine": "0x00000000",
+    "actionBarTabUnread": "0xFF25D366",
+    "chat_wallpaper": "0xFFECE5DD",
+    "chat_inBubble": "0xFFFFFFFF",
+    "chat_outBubble": "0xFFDCF8C6",
+    "chat_inBubbleSelected": "0xFFF2F2F2",
+    "chat_outBubbleSelected": "0xFFCDF0B2",
+    "chat_messagePanelBackground": "0xFFF0F0F0",
+    "chat_messagePanelIcons": "0xFF54656F",
+    "chats_actionBackground": "0xFF25D366",
+}
+
+
+import colorsys
+
+
+def _retint_blue(value, hue_target, value_cap):
+    """Turn one signed ARGB into the WhatsApp accent family if it is a blue.
+
+    Telegram keeps roughly 170 blue accent colours (links, tab pills, checks,
+    switches, badges) beyond the few keys listed above. Rewriting them by hand
+    is a losing game, so any colour that is clearly blue keeps its alpha and
+    its relative brightness but moves to the WhatsApp hue, with saturation
+    nudged up and brightness capped at the WhatsApp accent's own brightness.
+    That lands bright blues on #00A884 and leaves muted backgrounds muted.
+    """
+    unsigned = value & 0xFFFFFFFF
+    alpha = (unsigned >> 24) & 0xFF
+    r = (unsigned >> 16) & 0xFF
+    g = (unsigned >> 8) & 0xFF
+    b = unsigned & 0xFF
+    h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+    deg = h * 360.0
+    if not (185.0 <= deg <= 255.0) or s < 0.18 or v < 0.12:
+        return value, False
+    ns = min(1.0, s * 1.35)
+    nv = min(v, value_cap)
+    nr, ng, nb = colorsys.hsv_to_rgb(hue_target / 360.0, ns, nv)
+    rgb = (int(round(nr * 255)) << 16) | (int(round(ng * 255)) << 8) | int(round(nb * 255))
+    new = ((alpha << 24) | rgb) & 0xFFFFFFFF
+    if new >= 2 ** 31:
+        new -= 2 ** 32
+    return new, True
+
+
+def patch_attheme(relpath, palette, hue_target, value_cap):
+    p = root / relpath
+    if not p.exists():
+        sys.exit(f"missing theme asset: {relpath}")
+    wanted = {k: _argb(v) for k, v in palette.items()}
+    out, seen, retinted = [], set(), 0
+    for line in p.read_text(encoding="utf-8").splitlines():
+        key = line.split("=", 1)[0].strip() if "=" in line else None
+        if key in wanted:
+            out.append(f"{key}={wanted[key]}")
+            seen.add(key)
+        elif key is not None:
+            raw = line.split("=", 1)[1].strip()
+            try:
+                value = int(raw)
+            except ValueError:
+                out.append(line)
+                continue
+            new, changed = _retint_blue(value, hue_target, value_cap)
+            retinted += 1 if changed else 0
+            out.append(f"{key}={new}" if changed else line)
+        else:
+            out.append(line)
+    for k, v in wanted.items():
+        if k not in seen:
+            out.append(f"{k}={v}")
+    p.write_text("\n".join(out) + "\n", encoding="utf-8")
+    changes.append(f"{relpath}: WhatsApp palette, {len(wanted)} keys, {retinted} blue accents moved to WhatsApp green")
+
+
+for asset in ("bluebubbles.attheme", "day.attheme", "arctic.attheme"):
+    patch_attheme(f"TMessagesProj/src/main/assets/{asset}", LIGHT_PALETTE, 168.0, 0.66)
+for asset in ("darkblue.attheme", "night.attheme"):
+    patch_attheme(f"TMessagesProj/src/main/assets/{asset}", DARK_PALETTE, 168.0, 0.66)
+
+# 7. app name in every locale, so the chat list header stops saying Telegram
+import re
+
+named = 0
+for strings in sorted((root / "TMessagesProj/src/main/res").glob("values*/strings.xml")):
+    text = strings.read_text(encoding="utf-8")
+    new_text = re.sub(r'(<string name="AppName">)[^<]*(</string>)', r"\1NelliGram\2", text)
+    if new_text != text:
+        strings.write_text(new_text, encoding="utf-8")
+        named += 1
+changes.append(f"app name NelliGram in {named} locale strings files")
+
+# 8. chat list header: Telegram draws its name as a wordmark image over the
+#    title text (DialogsActivity spans R.drawable.telegram_logo_2 across the
+#    whole AppName string), so changing the string alone changes nothing on
+#    screen. Drop the image span and the title shows the app name as text.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ('                SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.AppName));\n'
+         '                ssb.setSpan(new ImageSpan(logoDrawable), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);\n'
+         '                actionBar.setTitle(ssb, statusDrawable);',
+         '                actionBar.setTitle(getString(R.string.AppName), statusDrawable);'),
+    ],
+)
+changes.append("DialogsActivity: header shows the app name as text instead of the Telegram wordmark")
+
+# 9. build number: every build gets a higher versionCode, so installing a new
+#    apk is always an upgrade and never a same-version reinstall.
+import os
+
+build_no = 0
+try:
+    build_no = int((os.environ.get("GITHUB_RUN_NUMBER") or "0").strip())
+except ValueError:
+    build_no = 0
+
+if build_no > 0:
+    patch(
+        "TMessagesProj_App/build.gradle",
+        [
+            ("defaultConfig.versionCode = Integer.parseInt(APP_VERSION_CODE)",
+             "defaultConfig.versionCode = " + str(74219 + build_no)),
+        ],
+    )
+    changes.append(f"versionCode {74219 + build_no} (upstream 74219 + build {build_no})")
+
+# 10. in-app updates: a Settings row that asks GitHub for the newest release,
+#     downloads the apk and hands it to the system installer, so he never has
+#     to pull an apk through WhatsApp again.
+UPDATE_JAVA = '''package org.telegram.ui;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import android.widget.Toast;
+
+import androidx.core.content.FileProvider;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
+
+public class NelliGramUpdate {
+
+    public static final int VERSION_BASE = 74219;
+    public static final int BUILD = __BUILD__;
+
+    private static final String RELEASES_API = "https://api.github.com/repos/DeNelli-Go/nelligram/releases/latest";
+    private static final String APK_NAME = "nelligram-update.apk";
+    private static volatile boolean busy;
+
+    public static void check(final Activity activity, final boolean manual) {
+        if (activity == null || busy) {
+            return;
+        }
+        busy = true;
+        if (manual) {
+            Toast.makeText(activity, "Checking for updates...", Toast.LENGTH_SHORT).show();
+        }
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                int latest = -1;
+                String apkUrl = null;
+                long apkSize = 0;
+                String shaUrl = null;
+                String error = null;
+                try {
+                    JSONObject json = new JSONObject(httpGet(RELEASES_API));
+                    String tag = json.optString("tag_name", "");
+                    if (tag.startsWith("apk-")) {
+                        try {
+                            latest = Integer.parseInt(tag.substring(4).trim());
+                        } catch (Exception ignore) {
+                        }
+                    }
+                    JSONArray assets = json.optJSONArray("assets");
+                    if (assets != null) {
+                        for (int i = 0; i < assets.length(); i++) {
+                            JSONObject a = assets.getJSONObject(i);
+                            String name = a.optString("name", "").toLowerCase();
+                            if (apkUrl == null && name.endsWith(".apk")) {
+                                apkUrl = a.optString("browser_download_url", null);
+                                apkSize = a.optLong("size", 0);
+                            } else if (name.endsWith(".sha256")) {
+                                shaUrl = a.optString("browser_download_url", null);
+                            }
+                        }
+                    }
+                    if (latest < 0) {
+                        error = "Could not read the newest build number from GitHub.";
+                    }
+                } catch (Throwable e) {
+                    error = "Could not reach GitHub: " + e.getMessage();
+                }
+                final int fLatest = latest;
+                final String fUrl = apkUrl;
+                final long fSize = apkSize;
+                final String fSha = shaUrl;
+                final String fError = error;
+                activity.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        busy = false;
+                        if (fError != null) {
+                            if (manual) {
+                                Toast.makeText(activity, fError, Toast.LENGTH_LONG).show();
+                            }
+                            return;
+                        }
+                        if (fUrl == null || VERSION_BASE + fLatest <= BUILD) {
+                            if (manual) {
+                                Toast.makeText(activity, "NelliGram is up to date (version " + BUILD + ").", Toast.LENGTH_LONG).show();
+                            }
+                            return;
+                        }
+                        showDialog(activity, fLatest, fUrl, fSize, fSha);
+                    }
+                });
+            }
+        }, "NelliGramUpdateCheck").start();
+    }
+
+    private static void showDialog(final Activity activity, int latest, final String url, long size, final String shaUrl) {
+        String sizeText = size > 0 ? (size / (1024 * 1024)) + " MB" : "size unknown";
+        try {
+            new AlertDialog.Builder(activity)
+                    .setTitle("Update available")
+                    .setMessage("Version " + (VERSION_BASE + latest) + " is ready. You are on version " + BUILD + ".\\n\\nDownload it now? (" + sizeText + ")")
+                    .setPositiveButton("Download", (dialog, which) -> download(activity, url, shaUrl))
+                    .setNegativeButton("Later", null)
+                    .show();
+        } catch (Throwable ignore) {
+        }
+    }
+
+    private static void download(final Activity activity, final String url, final String shaUrl) {
+        Toast.makeText(activity, "Downloading update...", Toast.LENGTH_SHORT).show();
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final File dir = new File(activity.getFilesDir(), "cache");
+                dir.mkdirs();
+                final File out = new File(dir, APK_NAME);
+                String error = null;
+                try {
+                    String expected = shaUrl == null ? null : httpGet(shaUrl).trim();
+                    if (expected != null) {
+                        int sp = expected.indexOf(' ');
+                        if (sp > 0) {
+                            expected = expected.substring(0, sp);
+                        }
+                        expected = expected.trim();
+                    }
+                    HttpURLConnection c = open(url);
+                    InputStream in = c.getInputStream();
+                    FileOutputStream fos = new FileOutputStream(out);
+                    byte[] buf = new byte[64 * 1024];
+                    int r;
+                    while ((r = in.read(buf)) > 0) {
+                        fos.write(buf, 0, r);
+                    }
+                    fos.close();
+                    in.close();
+                    c.disconnect();
+                    error = verify(activity, out, expected);
+                } catch (Throwable e) {
+                    error = e.getMessage() == null ? "download failed" : e.getMessage();
+                }
+                final String fError = error;
+                activity.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (fError != null) {
+                            try {
+                                out.delete();
+                            } catch (Throwable ignore) {
+                            }
+                            Toast.makeText(activity, "Update cancelled: " + fError, Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        install(activity, out);
+                    }
+                });
+            }
+        }, "NelliGramUpdateDownload").start();
+    }
+
+    private static void install(Activity activity, File apk) {
+        try {
+            if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
+                Toast.makeText(activity, "Allow NelliGram to install apps, then tap Check for updates again.", Toast.LENGTH_LONG).show();
+                Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.getPackageName()));
+                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                activity.startActivity(settings);
+                return;
+            }
+            Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".provider", apk);
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, "application/vnd.android.package-archive");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity.startActivity(intent);
+        } catch (Throwable e) {
+            Toast.makeText(activity, "Could not start the installer: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private static String verify(Activity activity, File apk, String expectedSha) {
+        if (!apk.exists() || apk.length() == 0) {
+            return "the download is empty.";
+        }
+        String actual = sha256(apk);
+        if (actual == null) {
+            return "the downloaded file could not be read.";
+        }
+        if (expectedSha == null || expectedSha.length() != 64) {
+            return "the release does not publish a checksum for this build.";
+        }
+        if (!actual.equalsIgnoreCase(expectedSha)) {
+            return "the download does not match the published checksum.";
+        }
+        PackageManager pm = activity.getPackageManager();
+        PackageInfo archive;
+        try {
+            archive = pm.getPackageArchiveInfo(apk.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+        } catch (Throwable e) {
+            archive = null;
+        }
+        if (archive == null) {
+            return "the downloaded file is not a readable app package.";
+        }
+        if (!activity.getPackageName().equals(archive.packageName)) {
+            return "the downloaded app is not NelliGram.";
+        }
+        PackageInfo installed;
+        try {
+            installed = pm.getPackageInfo(activity.getPackageName(), PackageManager.GET_SIGNATURES);
+        } catch (Throwable e) {
+            return "the installed app's signature could not be read.";
+        }
+        String archiveCert = certHash(archive);
+        String installedCert = certHash(installed);
+        if (archiveCert == null || installedCert == null) {
+            return "the signing certificate could not be read.";
+        }
+        if (!archiveCert.equals(installedCert)) {
+            return "the update is signed with a different key than the installed app.";
+        }
+        if (archive.versionCode <= installed.versionCode) {
+            return "the downloaded build is not newer than the installed one.";
+        }
+        return null;
+    }
+
+    private static String certHash(PackageInfo info) {
+        try {
+            if (info.signatures == null || info.signatures.length == 0) {
+                return null;
+            }
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            return hex(md.digest(info.signatures[0].toByteArray()));
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    private static String sha256(File file) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            FileInputStream in = new FileInputStream(file);
+            byte[] buf = new byte[64 * 1024];
+            int r;
+            while ((r = in.read(buf)) > 0) {
+                md.update(buf, 0, r);
+            }
+            in.close();
+            return hex(md.digest());
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    private static String hex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < bytes.length; i++) {
+            sb.append(String.format("%02x", bytes[i] & 0xff));
+        }
+        return sb.toString();
+    }
+
+    private static HttpURLConnection open(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(30000);
+        c.setInstanceFollowRedirects(true);
+        c.setRequestProperty("User-Agent", "NelliGram");
+        c.setRequestProperty("Accept", "application/vnd.github+json");
+        return c;
+    }
+
+    private static String httpGet(String url) throws Exception {
+        HttpURLConnection c = open(url);
+        StringBuilder sb = new StringBuilder();
+        try {
+            BufferedReader reader = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line);
+            }
+            reader.close();
+        } finally {
+            c.disconnect();
+        }
+        return sb.toString();
+    }
+}
+'''
+
+write_res(
+    "TMessagesProj/src/main/java/org/telegram/ui/NelliGramUpdate.java",
+    UPDATE_JAVA.replace("__BUILD__", str(74219 + build_no if build_no > 0 else 0)),
+)
+
+patch(
+    "TMessagesProj_App/src/main/AndroidManifest.xml",
+    [
+        ('    android:installLocation="auto">',
+         '    android:installLocation="auto">\n\n'
+         '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'),
+    ],
+)
+
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java",
+    [
+        ('        items.add(SettingCell.Factory.of(19, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_policy, getString(R.string.PrivacyPolicy)));',
+         '        items.add(SettingCell.Factory.of(19, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_policy, getString(R.string.PrivacyPolicy)));\n'
+         '        items.add(SettingCell.Factory.of(1001, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_features, "Check for updates"));'),
+        ('        switch (item.id) {\n            case 1:',
+         '        switch (item.id) {\n'
+         '            case 1001:\n'
+         '                NelliGramUpdate.check(getParentActivity(), true);\n'
+         '                break;\n'
+         '            case 1:'),
+    ],
+)
+
+changes.append("Settings: Check for updates row wired to the GitHub release feed")
+
+# 11. Telegram API credentials from the build environment (repo secrets)
+#    Telegram only accepts its own api_id from its own app signature, so a
+#    fork must ship its own pair. Values stay in the repo secrets, never here.
+import os
+
+api_id = os.environ.get("TELEGRAM_API_ID", "").strip()
+api_hash = os.environ.get("TELEGRAM_API_HASH", "").strip()
+if api_id and api_hash:
+    patch(
+        "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java",
+        [
+            ("public static int APP_ID = 4;",
+             "public static int APP_ID = " + api_id + ";"),
+            ('public static String APP_HASH = "014b35b6184100b085b0d0572f9b5103";',
+             'public static String APP_HASH = "' + api_hash + '";'),
+        ],
+    )
+else:
+    print("warning: TELEGRAM_API_ID / TELEGRAM_API_HASH not set, keeping upstream credentials")
+
+# 12. WhatsApp layout: search pill, chip colours and a flat four-item bar.
+#     Telegram draws all of this in Java (there is no layout XML for the chat
+#     list), so these are source substitutions: the chat list hint becomes the
+#     AI placeholder, the folder tabs take the WhatsApp chip colours from the
+#     palette above, the row separators disappear (divider now equals the list
+#     background), and the floating glass bar becomes a flat full-width bar of
+#     four tabs with the Profile tab hidden and Settings kept in the three-dot
+#     menu so nothing becomes unreachable.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("    public static final int MAIN_TABS_MARGIN = 8;",
+         "    public static final int MAIN_TABS_MARGIN = 0;"),
+        ("        final String hint = getString(topics ? R.string.SearchTopics : R.string.SearchChats);",
+         '        final String hint = topics ? getString(R.string.SearchTopics) : "Ask Nelli AI or Search";'),
+        ("        searchItem.setSearchFieldHint(getString(R.string.Search));",
+         '        searchItem.setSearchFieldHint("Ask Nelli AI or Search");'),
+        ("        if (getMessagesController().callsTabShown()) {\n"
+         "            io.add(R.drawable.msg_settings_old, getString(R.string.Settings), () -> {",
+         "        if (true) {\n"
+         "            io.add(R.drawable.msg_settings_old, getString(R.string.Settings), () -> {"),
+    ],
+)
+
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentSearchField.java",
+    [
+        ("        drawable.setRadius(dp(20));",
+         "        drawable.setRadius(dp(24));"),
+    ],
+)
+
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java",
+    [
+        ("        tabsView.setMaxWidth(dp(328 + DialogsActivity.MAIN_TABS_MARGIN * 2));",
+         "        tabsView.setMaxWidth(Integer.MAX_VALUE);"),
+        ("        checkUi_optionalTabsVisible(false);",
+         "        checkUi_optionalTabsVisible(false);\n"
+         "        tabsView.setViewVisible(tabs[INDEX_PROFILE], false, false);"),
+        ("        tabsViewBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));",
+         "        tabsViewBackground.setRadius(0);"),
+    ],
+)
+
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/Components/glass/GlassTabView.java",
+    [
+        ("            paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));",
+         "            paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.22f * alpha));"),
+    ],
+)
+
+changes.append("chat list: WhatsApp pill placeholder, flat rows, chip colours, flat four-tab bottom bar")
+
+print("nelligram brand patch applied:")
+for c in changes:
+    print("  " + c)
