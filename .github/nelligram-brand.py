@@ -440,7 +440,7 @@ public class NelliGramUpdate {
     public static final int VERSION_BASE = 74219;
     public static final int BUILD = __BUILD__;
 
-    private static final String RELEASES_API = "https://api.github.com/repos/DeNelli-Go/nelligram/releases/latest";
+    private static final String RELEASES_API = "https://api.github.com/repos/DeNelli-Go/nelligram/releases?per_page=30";
     private static final String APK_NAME = "nelligram-update.apk";
     private static volatile boolean busy;
 
@@ -461,15 +461,26 @@ public class NelliGramUpdate {
                 String shaUrl = null;
                 String error = null;
                 try {
-                    JSONObject json = new JSONObject(httpGet(RELEASES_API));
-                    String tag = json.optString("tag_name", "");
-                    if (tag.startsWith("apk-")) {
+                    JSONArray releases = new JSONArray(httpGet(RELEASES_API));
+                    JSONObject newest = null;
+                    for (int r = 0; r < releases.length(); r++) {
+                        JSONObject rel = releases.getJSONObject(r);
+                        String tag = rel.optString("tag_name", "");
+                        if (!tag.startsWith("apk-")) {
+                            continue;
+                        }
+                        int n;
                         try {
-                            latest = Integer.parseInt(tag.substring(4).trim());
+                            n = Integer.parseInt(tag.substring(4).trim());
                         } catch (Exception ignore) {
+                            continue;
+                        }
+                        if (n > latest) {
+                            latest = n;
+                            newest = rel;
                         }
                     }
-                    JSONArray assets = json.optJSONArray("assets");
+                    JSONArray assets = newest == null ? null : newest.optJSONArray("assets");
                     if (assets != null) {
                         for (int i = 0; i < assets.length(); i++) {
                             JSONObject a = assets.getJSONObject(i);
@@ -522,14 +533,14 @@ public class NelliGramUpdate {
             new AlertDialog.Builder(activity)
                     .setTitle("Update available")
                     .setMessage("Version " + (VERSION_BASE + latest) + " is ready. You are on version " + BUILD + ".\\n\\nDownload it now? (" + sizeText + ")")
-                    .setPositiveButton("Download", (dialog, which) -> download(activity, url, shaUrl))
+                    .setPositiveButton("Download", (dialog, which) -> download(activity, url, shaUrl, size))
                     .setNegativeButton("Later", null)
                     .show();
         } catch (Throwable ignore) {
         }
     }
 
-    private static void download(final Activity activity, final String url, final String shaUrl) {
+    private static void download(final Activity activity, final String url, final String shaUrl, final long size) {
         Toast.makeText(activity, "Downloading update...", Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             @Override
@@ -547,18 +558,13 @@ public class NelliGramUpdate {
                         }
                         expected = expected.trim();
                     }
-                    HttpURLConnection c = open(url);
-                    InputStream in = c.getInputStream();
-                    FileOutputStream fos = new FileOutputStream(out);
-                    byte[] buf = new byte[64 * 1024];
-                    int r;
-                    while ((r = in.read(buf)) > 0) {
-                        fos.write(buf, 0, r);
+                    for (int attempt = 1; attempt <= 2; attempt++) {
+                        downloadTo(url, out);
+                        error = verify(activity, out, expected, size);
+                        if (error == null || (error.indexOf("stopped early") < 0 && error.indexOf("does not match") < 0)) {
+                            break;
+                        }
                     }
-                    fos.close();
-                    in.close();
-                    c.disconnect();
-                    error = verify(activity, out, expected);
                 } catch (Throwable e) {
                     error = e.getMessage() == null ? "download failed" : e.getMessage();
                 }
@@ -600,9 +606,36 @@ public class NelliGramUpdate {
         }
     }
 
-    private static String verify(Activity activity, File apk, String expectedSha) {
+    private static void downloadTo(String url, File out) throws Exception {
+        HttpURLConnection c = open(url);
+        c.setRequestProperty("Accept", "application/octet-stream");
+        InputStream in = c.getInputStream();
+        FileOutputStream fos = new FileOutputStream(out);
+        try {
+            byte[] buf = new byte[64 * 1024];
+            int r;
+            while ((r = in.read(buf)) > 0) {
+                fos.write(buf, 0, r);
+            }
+        } finally {
+            try {
+                fos.close();
+            } catch (Throwable ignore) {
+            }
+            try {
+                in.close();
+            } catch (Throwable ignore) {
+            }
+            c.disconnect();
+        }
+    }
+
+    private static String verify(Activity activity, File apk, String expectedSha, long expectedSize) {
         if (!apk.exists() || apk.length() == 0) {
             return "the download is empty.";
+        }
+        if (expectedSize > 0 && apk.length() != expectedSize) {
+            return "the download stopped early (" + (apk.length() / 1048576) + " MB of " + (expectedSize / 1048576) + " MB). Try again on Wi-Fi.";
         }
         String actual = sha256(apk);
         if (actual == null) {
