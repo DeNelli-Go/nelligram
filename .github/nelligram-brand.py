@@ -53,8 +53,6 @@ patch(
          "public static final int TELEGRAM_COLOR = 0xFF25D366;"),
         ("public static final int TELEGRAM_COLOR_TEXT = 0xFF298ACF;",
          "public static final int TELEGRAM_COLOR_TEXT = 0xFF128C7E;"),
-        ("defaultColors[key_actionBarDefault] = 0xffffffff;",
-         "defaultColors[key_actionBarDefault] = 0xff075e54;"),
         ("defaultColors[key_actionBarDefaultIcon] = DEFAULT_BLACK_TEXT;",
          "defaultColors[key_actionBarDefaultIcon] = 0xff54656f;"),
         ("defaultColors[key_actionBarDefaultTitle] = DEFAULT_BLACK_TEXT;",
@@ -440,7 +438,7 @@ public class NelliGramUpdate {
     public static final int VERSION_BASE = 74219;
     public static final int BUILD = __BUILD__;
 
-    private static final String RELEASES_API = "https://api.github.com/repos/DeNelli-Go/nelligram/releases?per_page=30";
+    private static final String RELEASES_API = "https://api.github.com/repos/DeNelli-Go/nelligram/releases/latest";
     private static final String APK_NAME = "nelligram-update.apk";
     private static volatile boolean busy;
 
@@ -461,26 +459,15 @@ public class NelliGramUpdate {
                 String shaUrl = null;
                 String error = null;
                 try {
-                    JSONArray releases = new JSONArray(httpGet(RELEASES_API));
-                    JSONObject newest = null;
-                    for (int r = 0; r < releases.length(); r++) {
-                        JSONObject rel = releases.getJSONObject(r);
-                        String tag = rel.optString("tag_name", "");
-                        if (!tag.startsWith("apk-")) {
-                            continue;
-                        }
-                        int n;
+                    JSONObject json = new JSONObject(httpGet(RELEASES_API));
+                    String tag = json.optString("tag_name", "");
+                    if (tag.startsWith("apk-")) {
                         try {
-                            n = Integer.parseInt(tag.substring(4).trim());
+                            latest = Integer.parseInt(tag.substring(4).trim());
                         } catch (Exception ignore) {
-                            continue;
-                        }
-                        if (n > latest) {
-                            latest = n;
-                            newest = rel;
                         }
                     }
-                    JSONArray assets = newest == null ? null : newest.optJSONArray("assets");
+                    JSONArray assets = json.optJSONArray("assets");
                     if (assets != null) {
                         for (int i = 0; i < assets.length(); i++) {
                             JSONObject a = assets.getJSONObject(i);
@@ -533,14 +520,14 @@ public class NelliGramUpdate {
             new AlertDialog.Builder(activity)
                     .setTitle("Update available")
                     .setMessage("Version " + (VERSION_BASE + latest) + " is ready. You are on version " + BUILD + ".\\n\\nDownload it now? (" + sizeText + ")")
-                    .setPositiveButton("Download", (dialog, which) -> download(activity, url, shaUrl, size))
+                    .setPositiveButton("Download", (dialog, which) -> download(activity, url, shaUrl))
                     .setNegativeButton("Later", null)
                     .show();
         } catch (Throwable ignore) {
         }
     }
 
-    private static void download(final Activity activity, final String url, final String shaUrl, final long size) {
+    private static void download(final Activity activity, final String url, final String shaUrl) {
         Toast.makeText(activity, "Downloading update...", Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             @Override
@@ -558,13 +545,18 @@ public class NelliGramUpdate {
                         }
                         expected = expected.trim();
                     }
-                    for (int attempt = 1; attempt <= 2; attempt++) {
-                        downloadTo(url, out);
-                        error = verify(activity, out, expected, size);
-                        if (error == null || (error.indexOf("stopped early") < 0 && error.indexOf("does not match") < 0)) {
-                            break;
-                        }
+                    HttpURLConnection c = open(url);
+                    InputStream in = c.getInputStream();
+                    FileOutputStream fos = new FileOutputStream(out);
+                    byte[] buf = new byte[64 * 1024];
+                    int r;
+                    while ((r = in.read(buf)) > 0) {
+                        fos.write(buf, 0, r);
                     }
+                    fos.close();
+                    in.close();
+                    c.disconnect();
+                    error = verify(activity, out, expected);
                 } catch (Throwable e) {
                     error = e.getMessage() == null ? "download failed" : e.getMessage();
                 }
@@ -606,36 +598,9 @@ public class NelliGramUpdate {
         }
     }
 
-    private static void downloadTo(String url, File out) throws Exception {
-        HttpURLConnection c = open(url);
-        c.setRequestProperty("Accept", "application/octet-stream");
-        InputStream in = c.getInputStream();
-        FileOutputStream fos = new FileOutputStream(out);
-        try {
-            byte[] buf = new byte[64 * 1024];
-            int r;
-            while ((r = in.read(buf)) > 0) {
-                fos.write(buf, 0, r);
-            }
-        } finally {
-            try {
-                fos.close();
-            } catch (Throwable ignore) {
-            }
-            try {
-                in.close();
-            } catch (Throwable ignore) {
-            }
-            c.disconnect();
-        }
-    }
-
-    private static String verify(Activity activity, File apk, String expectedSha, long expectedSize) {
+    private static String verify(Activity activity, File apk, String expectedSha) {
         if (!apk.exists() || apk.length() == 0) {
             return "the download is empty.";
-        }
-        if (expectedSize > 0 && apk.length() != expectedSize) {
-            return "the download stopped early (" + (apk.length() / 1048576) + " MB of " + (expectedSize / 1048576) + " MB). Try again on Wi-Fi.";
         }
         String actual = sha256(apk);
         if (actual == null) {
@@ -808,10 +773,6 @@ patch(
     [
         ("    public static final int MAIN_TABS_MARGIN = 8;",
          "    public static final int MAIN_TABS_MARGIN = 0;"),
-        ("        final String hint = getString(topics ? R.string.SearchTopics : R.string.SearchChats);",
-         '        final String hint = topics ? getString(R.string.SearchTopics) : "Ask Nelli AI or Search";'),
-        ("        searchItem.setSearchFieldHint(getString(R.string.Search));",
-         '        searchItem.setSearchFieldHint("Ask Nelli AI or Search");'),
         ("        if (getMessagesController().callsTabShown()) {\n"
          "            io.add(R.drawable.msg_settings_old, getString(R.string.Settings), () -> {",
          "        if (true) {\n"
@@ -869,6 +830,13 @@ import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalFragment;
 
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.UserConfig;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.ManageChatUserCell;
+import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.ui.Components.UniversalRecyclerView;
+
 import java.util.ArrayList;
 import java.util.Collections;
 
@@ -880,10 +848,6 @@ import java.util.Collections;
 public class NelliGramUpdatesActivity extends UniversalFragment implements NotificationCenter.NotificationCenterDelegate {
 
     private final ArrayList<Long> channels = new ArrayList<>();
-    /** the row's dots button does nothing: the whole row opens the channel */
-    private final Utilities.Callback2<Long, View> noMenu = (chatId, anchor) -> {
-    };
-
     public NelliGramUpdatesActivity() {
         super();
         android.os.Bundle args = new android.os.Bundle();
@@ -936,7 +900,11 @@ public class NelliGramUpdatesActivity extends UniversalFragment implements Notif
                     channels.add(-dialog.id);
                 }
             }
-            // getDialogs(0) already comes newest first, so the order is kept as it is
+            Collections.sort(channels, (first, second) -> {
+                final TLRPC.Dialog a = controller.getDialog(first);
+                final TLRPC.Dialog b = controller.getDialog(second);
+                return Integer.compare(b == null ? 0 : b.date, a == null ? 0 : a.date);
+            });
         } catch (Throwable ignore) {
         }
     }
@@ -958,7 +926,7 @@ public class NelliGramUpdatesActivity extends UniversalFragment implements Notif
 
     @Override
     protected CharSequence getTitle() {
-        return org.telegram.messenger.LocaleController.getString(R.string.NewsTitle);
+        return getString(R.string.NewsTitle);
     }
 
     @Override
@@ -967,7 +935,7 @@ public class NelliGramUpdatesActivity extends UniversalFragment implements Notif
             items.add(UItem.asButton(-1, "No channels yet").setEnabled(false));
         } else {
             for (int a = 0; a < channels.size(); a++) {
-                items.add(NewsHiddenChannelsActivity.ChannelRow.of(channels.get(a), noMenu));
+                items.add(ChannelRow.of(channels.get(a)));
             }
         }
     }
@@ -982,6 +950,52 @@ public class NelliGramUpdatesActivity extends UniversalFragment implements Notif
     @Override
     protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
         return false;
+    }
+
+    /**
+     * A channel row: avatar, title and subscriber count. No options button, so the row body
+     * is a plain tap target and the fragment's onClick opens the channel.
+     */
+    public static class ChannelRow extends UItem.UItemFactory<ManageChatUserCell> {
+        static {
+            setup(new ChannelRow());
+        }
+
+        @Override
+        public ManageChatUserCell createView(Context context, RecyclerListView listView, int currentAccount, int classGuid, Theme.ResourcesProvider resourcesProvider) {
+            return new ManageChatUserCell(context, 6, 0, false, resourcesProvider);
+        }
+
+        @Override
+        public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
+            final ManageChatUserCell cell = (ManageChatUserCell) view;
+            final TLRPC.Chat chat = MessagesController.getInstance(UserConfig.selectedAccount).getChat(item.dialogId);
+            final CharSequence status = chat != null && chat.participants_count > 0
+                    ? LocaleController.formatPluralStringComma("Subscribers", chat.participants_count)
+                    : LocaleController.getString(R.string.ChannelPublic);
+            cell.setData(chat, chat != null ? chat.title : "", status, divider);
+        }
+
+        public static UItem of(long chatId) {
+            final UItem item = UItem.ofFactory(ChannelRow.class);
+            item.dialogId = chatId;
+            return item;
+        }
+
+        @Override
+        public boolean isClickable() {
+            return true;
+        }
+
+        @Override
+        public boolean equals(UItem a, UItem b) {
+            return a.dialogId == b.dialogId;
+        }
+
+        @Override
+        public boolean contentsEquals(UItem a, UItem b) {
+            return a.dialogId == b.dialogId;
+        }
     }
 
     private void openChannel(long chatId) {
@@ -1088,6 +1102,19 @@ patch(
 )
 changes.append("tabs: Chats, Calls, Updates, Contacts with a channel list on Updates")
 
+# 13b. the Nelli AI button icon: a four point sparkle, white so it reads on the green button
+write_res(
+    "TMessagesProj/src/main/res/drawable/nelligram_ai.xml",
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+    '    android:width="24dp"\n'
+    '    android:height="24dp"\n'
+    '    android:viewportWidth="24"\n'
+    '    android:viewportHeight="24">\n'
+    '    <path android:fillColor="#FFFFFFFF" android:pathData="M12,2.5 L14.3,9.7 L21.5,12 L14.3,14.3 L12,21.5 L9.7,14.3 L2.5,12 L9.7,9.7 Z"/>\n'
+    '</vector>\n',
+)
+
 # 14. Settings leaves the tab bar and becomes the last item of the three-dot menu
 patch(
     "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
@@ -1104,14 +1131,15 @@ patch(
          "            presentFragment(new SettingsActivity());\n"
          "        });\n"
          "        io.show();\n        io.setTranslationY(-dp(64));"),
-        ("        searchItem = menu.addItem(0, R.drawable.outline_header_search).setIsSearchField(true, false);",
-         "        searchItem = menu.addItem(0, R.drawable.outline_header_search).setIsSearchField(true, false);\n"
-         "        final ActionBarMenuItem nelliBotItem = menu.addItem(1002, 0);\n"
-         "        nelliBotItem.setText(\"Ask Nelli AI\");\n"
-         "        nelliBotItem.setContentDescription(\"Ask Nelli AI\");\n"
-         "        nelliBotItem.setOnClickListener(v -> {\n"
+        ("        floatingButtonStories.setContentDescription(getString(R.string.StoryPrivacyButtonPost));\n"
+         "        floatingButtonStories.setImageResource(R.drawable.outline_fab_story_24);\n"
+         "        floatingButtonStories.setOnClickListener(v -> openStoriesRecorder());",
+         "        // NelliGram: the bottom-right floating button opens the Nelli AI bot\n"
+         "        floatingButtonStories.setContentDescription(\"Ask Nelli AI\");\n"
+         "        floatingButtonStories.setImageResource(R.drawable.nelligram_ai);\n"
+         "        floatingButtonStories.setOnClickListener(v -> {\n"
          "            final String nelliBot = org.telegram.messenger.BuildVars.NELLI_BOT_USERNAME;\n"
-         "            if (TextUtils.isEmpty(nelliBot)) {\n"
+         "            if (android.text.TextUtils.isEmpty(nelliBot)) {\n"
          "                BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(R.raw.info, \"Nelli AI is not set up yet\").show();\n"
          "            } else {\n"
          "                getMessagesController().openByUserName(nelliBot, DialogsActivity.this, 0);\n"
