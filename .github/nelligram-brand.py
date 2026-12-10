@@ -438,7 +438,7 @@ public class NelliGramUpdate {
     public static final int VERSION_BASE = 74219;
     public static final int BUILD = __BUILD__;
 
-    private static final String RELEASES_API = "https://api.github.com/repos/DeNelli-Go/nelligram/releases/latest";
+    private static final String RELEASES_API = "https://api.github.com/repos/DeNelli-Go/nelligram/releases?per_page=30";
     private static final String APK_NAME = "nelligram-update.apk";
     private static volatile boolean busy;
 
@@ -459,23 +459,34 @@ public class NelliGramUpdate {
                 String shaUrl = null;
                 String error = null;
                 try {
-                    JSONObject json = new JSONObject(httpGet(RELEASES_API));
-                    String tag = json.optString("tag_name", "");
-                    if (tag.startsWith("apk-")) {
+                    JSONArray releases = new JSONArray(httpGet(RELEASES_API));
+                    JSONObject newest = null;
+                    for (int r = 0; r < releases.length(); r++) {
+                        JSONObject rel = releases.getJSONObject(r);
+                        String tag = rel.optString("tag_name", "");
+                        if (!tag.startsWith("apk-")) {
+                            continue;
+                        }
+                        int n;
                         try {
-                            latest = Integer.parseInt(tag.substring(4).trim());
+                            n = Integer.parseInt(tag.substring(4).trim());
                         } catch (Exception ignore) {
+                            continue;
+                        }
+                        if (n > latest) {
+                            latest = n;
+                            newest = rel;
                         }
                     }
-                    JSONArray assets = json.optJSONArray("assets");
+                    JSONArray assets = newest == null ? null : newest.optJSONArray("assets");
                     if (assets != null) {
                         for (int i = 0; i < assets.length(); i++) {
                             JSONObject a = assets.getJSONObject(i);
                             String name = a.optString("name", "").toLowerCase();
-                            if (apkUrl == null && name.endsWith(".apk")) {
+                            if (apkUrl == null && name.equals("nelligram.apk")) {
                                 apkUrl = a.optString("browser_download_url", null);
                                 apkSize = a.optLong("size", 0);
-                            } else if (name.endsWith(".sha256")) {
+                            } else if (name.equals("nelligram.apk.sha256")) {
                                 shaUrl = a.optString("browser_download_url", null);
                             }
                         }
@@ -520,14 +531,14 @@ public class NelliGramUpdate {
             new AlertDialog.Builder(activity)
                     .setTitle("Update available")
                     .setMessage("Version " + (VERSION_BASE + latest) + " is ready. You are on version " + BUILD + ".\\n\\nDownload it now? (" + sizeText + ")")
-                    .setPositiveButton("Download", (dialog, which) -> download(activity, url, shaUrl))
+                    .setPositiveButton("Download", (dialog, which) -> download(activity, url, shaUrl, size))
                     .setNegativeButton("Later", null)
                     .show();
         } catch (Throwable ignore) {
         }
     }
 
-    private static void download(final Activity activity, final String url, final String shaUrl) {
+    private static void download(final Activity activity, final String url, final String shaUrl, final long size) {
         Toast.makeText(activity, "Downloading update...", Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             @Override
@@ -545,18 +556,13 @@ public class NelliGramUpdate {
                         }
                         expected = expected.trim();
                     }
-                    HttpURLConnection c = open(url);
-                    InputStream in = c.getInputStream();
-                    FileOutputStream fos = new FileOutputStream(out);
-                    byte[] buf = new byte[64 * 1024];
-                    int r;
-                    while ((r = in.read(buf)) > 0) {
-                        fos.write(buf, 0, r);
+                    for (int attempt = 1; attempt <= 2; attempt++) {
+                        downloadTo(url, out);
+                        error = verify(activity, out, expected, size);
+                        if (error == null || (error.indexOf("stopped early") < 0 && error.indexOf("does not match") < 0)) {
+                            break;
+                        }
                     }
-                    fos.close();
-                    in.close();
-                    c.disconnect();
-                    error = verify(activity, out, expected);
                 } catch (Throwable e) {
                     error = e.getMessage() == null ? "download failed" : e.getMessage();
                 }
@@ -598,9 +604,36 @@ public class NelliGramUpdate {
         }
     }
 
-    private static String verify(Activity activity, File apk, String expectedSha) {
+    private static void downloadTo(String url, File out) throws Exception {
+        HttpURLConnection c = open(url);
+        c.setRequestProperty("Accept", "application/octet-stream");
+        InputStream in = c.getInputStream();
+        FileOutputStream fos = new FileOutputStream(out);
+        try {
+            byte[] buf = new byte[64 * 1024];
+            int r;
+            while ((r = in.read(buf)) > 0) {
+                fos.write(buf, 0, r);
+            }
+        } finally {
+            try {
+                fos.close();
+            } catch (Throwable ignore) {
+            }
+            try {
+                in.close();
+            } catch (Throwable ignore) {
+            }
+            c.disconnect();
+        }
+    }
+
+    private static String verify(Activity activity, File apk, String expectedSha, long expectedSize) {
         if (!apk.exists() || apk.length() == 0) {
             return "the download is empty.";
+        }
+        if (expectedSize > 0 && apk.length() != expectedSize) {
+            return "the download stopped early (" + (apk.length() / 1048576) + " MB of " + (expectedSize / 1048576) + " MB). Try again on Wi-Fi.";
         }
         String actual = sha256(apk);
         if (actual == null) {
@@ -815,7 +848,14 @@ UPDATES_JAVA = r"""
 package org.telegram.ui;
 
 import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
@@ -830,8 +870,16 @@ import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalFragment;
 
+import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.UserObject;
+import org.telegram.tgnet.tl.TL_stories;
+import org.telegram.ui.Components.AvatarDrawable;
+import org.telegram.ui.Components.BackupImageView;
+import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Stories.StoriesController;
+import org.telegram.ui.Stories.StoriesListPlaceProvider;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.ManageChatUserCell;
 import org.telegram.ui.Components.RecyclerListView;
@@ -845,7 +893,12 @@ import java.util.Collections;
  * newest first, each one opening the channel. Channels are the broadcast channels of the
  * dialogs list: a channel is a chat with a negative dialog id that is not a megagroup.
  */
-public class NelliGramUpdatesActivity extends UniversalFragment implements NotificationCenter.NotificationCenterDelegate {
+public class NelliGramUpdatesActivity extends UniversalFragment implements NotificationCenter.NotificationCenterDelegate, MainTabsActivity.TabFragmentDelegate {
+
+    @Override
+    public void onParentScrollToTop() {
+        if (listView != null) listView.smoothScrollToPosition(0);
+    }
 
     private final ArrayList<Long> channels = new ArrayList<>();
     public NelliGramUpdatesActivity() {
@@ -860,6 +913,7 @@ public class NelliGramUpdatesActivity extends UniversalFragment implements Notif
         final NotificationCenter center = NotificationCenter.getInstance(currentAccount);
         center.addObserver(this, NotificationCenter.dialogsNeedReload);
         center.addObserver(this, NotificationCenter.updateInterfaces);
+        center.addObserver(this, NotificationCenter.storiesUpdated);
         reloadChannels();
         return super.onFragmentCreate();
     }
@@ -869,12 +923,13 @@ public class NelliGramUpdatesActivity extends UniversalFragment implements Notif
         final NotificationCenter center = NotificationCenter.getInstance(currentAccount);
         center.removeObserver(this, NotificationCenter.dialogsNeedReload);
         center.removeObserver(this, NotificationCenter.updateInterfaces);
+        center.removeObserver(this, NotificationCenter.storiesUpdated);
         super.onFragmentDestroy();
     }
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.dialogsNeedReload || id == NotificationCenter.updateInterfaces) {
+        if (id == NotificationCenter.dialogsNeedReload || id == NotificationCenter.updateInterfaces || id == NotificationCenter.storiesUpdated) {
             reloadChannels();
             if (listView != null && listView.adapter != null) {
                 listView.adapter.update(true);
@@ -900,11 +955,7 @@ public class NelliGramUpdatesActivity extends UniversalFragment implements Notif
                     channels.add(-dialog.id);
                 }
             }
-            Collections.sort(channels, (first, second) -> {
-                final TLRPC.Dialog a = controller.getDialog(first);
-                final TLRPC.Dialog b = controller.getDialog(second);
-                return Integer.compare(b == null ? 0 : b.date, a == null ? 0 : a.date);
-            });
+            // getDialogs(0) already comes newest first, so the order is kept as it is
         } catch (Throwable ignore) {
         }
     }
@@ -926,11 +977,12 @@ public class NelliGramUpdatesActivity extends UniversalFragment implements Notif
 
     @Override
     protected CharSequence getTitle() {
-        return getString(R.string.NewsTitle);
+        return "Updates";
     }
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        items.add(StoriesStrip.of(this));
         if (channels.isEmpty()) {
             items.add(UItem.asButton(-1, "No channels yet").setEnabled(false));
         } else {
@@ -952,6 +1004,138 @@ public class NelliGramUpdatesActivity extends UniversalFragment implements Notif
         return false;
     }
 
+    /** the WhatsApp status strip: my status first, then everyone with a story */
+    public static class StoriesStrip extends UItem.UItemFactory<HorizontalScrollView> {
+        static {
+            setup(new StoriesStrip());
+        }
+
+        @Override
+        public HorizontalScrollView createView(Context context, RecyclerListView listView, int currentAccount, int classGuid, Theme.ResourcesProvider resourcesProvider) {
+            final HorizontalScrollView scroll = new HorizontalScrollView(context);
+            scroll.setHorizontalScrollBarEnabled(false);
+            scroll.setClipToPadding(false);
+            final LinearLayout row = new LinearLayout(context);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            scroll.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, AndroidUtilities.dp(96)));
+            return scroll;
+        }
+
+        @Override
+        public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
+            final HorizontalScrollView scroll = (HorizontalScrollView) view;
+            if (scroll.getChildCount() == 0 || !(scroll.getChildAt(0) instanceof LinearLayout)) {
+                return;
+            }
+            final LinearLayout row = (LinearLayout) scroll.getChildAt(0);
+            row.removeAllViews();
+            if (item.object instanceof NelliGramUpdatesActivity) {
+                ((NelliGramUpdatesActivity) item.object).fillStories(row);
+            }
+        }
+
+        public static UItem of(NelliGramUpdatesActivity fragment) {
+            final UItem item = UItem.ofFactory(StoriesStrip.class);
+            item.object = fragment;
+            return item;
+        }
+
+        @Override
+        public boolean isClickable() {
+            return false;
+        }
+
+        @Override
+        public boolean equals(UItem a, UItem b) {
+            return true;
+        }
+
+        @Override
+        public boolean contentsEquals(UItem a, UItem b) {
+            return false;
+        }
+    }
+
+    /** one status bubble: ring, avatar, name */
+    private void fillStories(LinearLayout row) {
+        try {
+            final StoriesController stories = getMessagesController().getStoriesController();
+            final TLRPC.User self = UserConfig.getInstance(currentAccount).getCurrentUser();
+            addBubble(row, self != null ? self.id : 0, self, "My status", self != null && stories.hasSelfStories());
+            final ArrayList<TL_stories.PeerStories> peers = stories.getDialogListStories();
+            if (peers == null) {
+                return;
+            }
+            for (int a = 0; a < peers.size(); a++) {
+                final TL_stories.PeerStories peerStories = peers.get(a);
+                if (peerStories == null || peerStories.peer == null) {
+                    continue;
+                }
+                final long dialogId = DialogObject.getPeerDialogId(peerStories.peer);
+                if (dialogId == 0 || (self != null && dialogId == self.id) || !stories.hasStories(dialogId)) {
+                    continue;
+                }
+                final TLRPC.User user = getMessagesController().getUser(dialogId);
+                final TLRPC.Chat chat = user == null ? getMessagesController().getChat(-dialogId) : null;
+                final CharSequence name = user != null ? UserObject.getFirstName(user) : (chat != null ? chat.title : "");
+                addBubble(row, dialogId, user != null ? user : chat, name, stories.hasUnreadStories(dialogId));
+            }
+        } catch (Throwable ignore) {
+        }
+    }
+
+    private void addBubble(LinearLayout row, long dialogId, Object peerObject, CharSequence name, boolean unread) {
+        final FrameLayout bubble = new FrameLayout(getContext());
+        final LinearLayout.LayoutParams bubbleParams = new LinearLayout.LayoutParams(AndroidUtilities.dp(76), AndroidUtilities.dp(96));
+        bubble.setLayoutParams(bubbleParams);
+
+        final FrameLayout ring = new FrameLayout(getContext());
+        final GradientDrawable ringDrawable = new GradientDrawable();
+        ringDrawable.setShape(GradientDrawable.OVAL);
+        ringDrawable.setColor(0x00000000);
+        ringDrawable.setStroke(AndroidUtilities.dp(2.5f), unread ? 0xFF25D366 : 0xFFBEC3C7);
+        ring.setBackground(ringDrawable);
+        bubble.addView(ring, LayoutHelper.createFrame(64, 64, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 4, 0, 0));
+
+        final BackupImageView avatar = new BackupImageView(getContext());
+        avatar.setRoundRadius(AndroidUtilities.dp(28));
+        final AvatarDrawable avatarDrawable = new AvatarDrawable();
+        if (peerObject instanceof TLRPC.User) {
+            avatarDrawable.setInfo(currentAccount, (TLRPC.User) peerObject);
+        } else if (peerObject instanceof TLRPC.Chat) {
+            avatarDrawable.setInfo(currentAccount, (TLRPC.Chat) peerObject);
+        }
+        avatar.getImageReceiver().setCurrentAccount(currentAccount);
+        if (peerObject instanceof org.telegram.tgnet.TLObject) {
+            avatar.setForUserOrChat((org.telegram.tgnet.TLObject) peerObject, avatarDrawable);
+        } else {
+            avatar.setImageDrawable(avatarDrawable);
+        }
+        ring.addView(avatar, LayoutHelper.createFrame(56, 56, Gravity.CENTER));
+
+        final TextView title = new TextView(getContext());
+        title.setTextSize(11);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setGravity(Gravity.CENTER_HORIZONTAL);
+        title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        title.setText(name == null || name.length() == 0 ? "Status" : name);
+        bubble.addView(title, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 20, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 2, 0, 2, 4));
+
+        bubble.setOnClickListener(v -> openStoryFor(dialogId));
+        row.addView(bubble);
+    }
+
+    private void openStoryFor(long dialogId) {
+        if (dialogId == 0 || getContext() == null || !getMessagesController().getStoriesController().hasStories(dialogId)) {
+            return;
+        }
+        try {
+            getOrCreateStoryViewer().open(getContext(), dialogId, StoriesListPlaceProvider.of(listView));
+        } catch (Throwable ignore) {
+        }
+    }
+
     /**
      * A channel row: avatar, title and subscriber count. No options button, so the row body
      * is a plain tap target and the fragment's onClick opens the channel.
@@ -969,7 +1153,7 @@ public class NelliGramUpdatesActivity extends UniversalFragment implements Notif
         @Override
         public void bindView(View view, UItem item, boolean divider, UniversalAdapter adapter, UniversalRecyclerView listView) {
             final ManageChatUserCell cell = (ManageChatUserCell) view;
-            final TLRPC.Chat chat = MessagesController.getInstance(UserConfig.selectedAccount).getChat(item.dialogId);
+            final TLRPC.Chat chat = MessagesController.getInstance(adapter.currentAccount).getChat(item.dialogId);
             final CharSequence status = chat != null && chat.participants_count > 0
                     ? LocaleController.formatPluralStringComma("Subscribers", chat.participants_count)
                     : LocaleController.getString(R.string.ChannelPublic);
@@ -1035,6 +1219,9 @@ patch(
          "    /** NelliGram: fixed pages, Chats 0, Calls 1, Updates 2, Contacts 3. */\n"
          "    private static final int POSITION_CALLS_OR_SETTINGS = 1;\n"
          "    private static final int POSITION_PROFILE = 3;"),
+        ("        tabs[INDEX_NEWS].setOnLongClickListener(this::openNewsSettings);",
+         "        tabs[INDEX_NEWS].setText(\"Updates\");\n"
+         "        tabs[INDEX_NEWS].setContentDescription(\"Updates\");"),
         ("    private static final int[] TABS_ORDER = {INDEX_NEWS, INDEX_CHATS, INDEX_CONTACTS, INDEX_SETTINGS, INDEX_CALLS, INDEX_PROFILE};",
          "    private static final int[] TABS_ORDER = {INDEX_CHATS, INDEX_CALLS, INDEX_NEWS, INDEX_CONTACTS};"),
         ("            case INDEX_CHATS: return positionChats();\n"
@@ -1131,6 +1318,13 @@ patch(
          "            presentFragment(new SettingsActivity());\n"
          "        });\n"
          "        io.show();\n        io.setTranslationY(-dp(64));"),
+        ("        ActionBarMenu menu = actionBar.createMenu();\n        menu.setTranslationX(-dp(5));",
+         "        ActionBarMenu menu = actionBar.createMenu();\n        menu.setTranslationX(-dp(5));\n"
+         "        if (!onlySelect && folderId == 0 && communityId == 0) {\n"
+         "            final ActionBarMenuItem storyCamera = menu.addItem(1002, R.drawable.outline_attach_camera_24);\n"
+         "            storyCamera.setContentDescription(\"Camera\");\n"
+         "            storyCamera.setOnClickListener(v -> openStoriesRecorder());\n"
+         "        }"),
         ("        floatingButtonStories.setContentDescription(getString(R.string.StoryPrivacyButtonPost));\n"
          "        floatingButtonStories.setImageResource(R.drawable.outline_fab_story_24);\n"
          "        floatingButtonStories.setOnClickListener(v -> openStoriesRecorder());",
