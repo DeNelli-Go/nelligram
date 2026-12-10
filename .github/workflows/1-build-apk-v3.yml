@@ -1,0 +1,174 @@
+name: build apk v3
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          sudo apt-get clean
+          df -h /
+
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: jdk 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: android sdk and ndk
+        run: |
+          set -e
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SM=$(command -v sdkmanager || true)
+          if [ -z "$SM" ]; then
+            SM=$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -1 || true)
+          fi
+          if [ -z "$SM" ]; then
+            echo "no sdkmanager found, downloading command line tools"
+            curl -fL -o /tmp/clt.zip https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip
+            rm -rf /tmp/clt && mkdir -p /tmp/clt
+            unzip -q /tmp/clt.zip -d /tmp/clt
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+            mv /tmp/clt/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
+            SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "sdkmanager: $SM"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$(dirname "$SM")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | "$SM" --licenses > /dev/null 2>&1 || true
+          "$SM" "platforms;android-36" "build-tools;36.0.0" "platform-tools" "ndk;27.2.12479018" "cmake;3.22.1"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          ls "$ANDROID_HOME/ndk"
+          df -h /
+
+      - name: signing key
+        env:
+          KS_B64: ${{ secrets.NELLIGRAM_KEYSTORE_BASE64 }}
+          KS_STORE: ${{ secrets.NELLIGRAM_KEYSTORE_PASSWORD }}
+          KS_KEY: ${{ secrets.NELLIGRAM_KEY_PASSWORD }}
+          KS_ALIAS: ${{ secrets.NELLIGRAM_KEY_ALIAS }}
+        run: |
+          set -e
+          for v in KS_B64 KS_STORE KS_KEY KS_ALIAS; do
+            eval "val=\$$v"
+            if [ -z "$val" ]; then echo "::error::$v is empty"; exit 1; fi
+          done
+          printf '%s' "$KS_B64" | base64 -d > TMessagesProj/config/release.keystore
+          sed -i "s|^RELEASE_STORE_PASSWORD=.*|RELEASE_STORE_PASSWORD=$KS_STORE|" gradle.properties
+          sed -i "s|^RELEASE_KEY_PASSWORD=.*|RELEASE_KEY_PASSWORD=$KS_KEY|" gradle.properties
+          sed -i "s|^RELEASE_KEY_ALIAS=.*|RELEASE_KEY_ALIAS=$KS_ALIAS|" gradle.properties
+          ls -l TMessagesProj/config/release.keystore
+
+      - name: build number
+        id: bn
+        run: echo "n=$((29 + ${GITHUB_RUN_NUMBER:-0}))" >> "$GITHUB_OUTPUT"
+
+      - name: brand patch
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          NELLI_BUILD: ${{ steps.bn.outputs.n }}
+        run: |
+          set -e
+          SCRIPT=$(ls -1 .github/*brand*.py | head -1)
+          echo "brand script: $SCRIPT"
+          test -n "$SCRIPT"
+          python3 "$SCRIPT"
+
+      - name: java syntax check
+        run: |
+          set -e
+          F=TMessagesProj/src/main/java/org/telegram/ui/NelliGramUpdate.java
+          javac -proc:none -d /tmp/syntax "$F" > /tmp/syntax.log 2>&1 || true
+          if grep -qE 'error: (unclosed|illegal|not a statement|reached end of file)|error: .*expected' /tmp/syntax.log; then
+            echo "generated java has a syntax error"
+            cat /tmp/syntax.log
+            exit 1
+          fi
+          echo "generated java syntax ok"
+
+      - name: build
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew :TMessagesProj_App:assembleAfatRelease --stacktrace --no-daemon 2>&1 | tee /tmp/build.log; then
+              exit 0
+            fi
+            if grep -qE 'status code 429|Could not resolve|Could not GET|Connection reset|Read timed out' /tmp/build.log; then
+              echo "::warning::dependency download failed on attempt $attempt, retrying in 60s"
+              sleep 60
+            else
+              echo "build failed on attempt $attempt"
+              tail -n 300 /tmp/build.log || true
+              free -m || true
+              df -h || true
+              exit 1
+            fi
+          done
+          exit 1
+
+      - name: build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: /tmp/build.log
+          if-no-files-found: ignore
+
+      - name: collect apk
+        run: |
+          find . -name '*.apk' -path '*outputs*' -print
+          APK=$(find . -name '*arm64-v8a*.apk' -path '*outputs*' | head -1)
+          if [ -z "$APK" ]; then APK=$(find . -name '*.apk' -path '*outputs*' | head -1); fi
+          test -n "$APK" || (echo "no apk produced" && exit 1)
+          cp "$APK" NelliGram.apk
+          ls -l NelliGram.apk
+
+      - name: checksum
+        run: |
+          sha256sum NelliGram.apk | awk '{print $1"  NelliGram.apk"}' > NelliGram.apk.sha256
+          cat NelliGram.apk.sha256
+
+      - name: upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nelligram-apk
+          path: NelliGram.apk
+          if-no-files-found: error
+
+      - name: publish release
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ steps.bn.outputs.n }}
+          name: NelliGram apk ${{ steps.bn.outputs.n }}
+          body: |
+            Early build of NelliGram, a Telegram fork with a WhatsApp-style interface.
+
+            This build ships its own Telegram api_id, which is the piece the login step needs. Test signing in with your number and report anything that breaks.
+
+            Debug build, arm64 only, Android 6 and up, package org.telegram.messenger.beta.
+          files: |
+            NelliGram.apk
+            NelliGram.apk.sha256
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
