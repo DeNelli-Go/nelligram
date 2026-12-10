@@ -56,17 +56,17 @@ patch(
         ("defaultColors[key_actionBarDefault] = 0xffffffff;",
          "defaultColors[key_actionBarDefault] = 0xff075e54;"),
         ("defaultColors[key_actionBarDefaultIcon] = DEFAULT_BLACK_TEXT;",
-         "defaultColors[key_actionBarDefaultIcon] = 0xffffffff;"),
+         "defaultColors[key_actionBarDefaultIcon] = 0xff54656f;"),
         ("defaultColors[key_actionBarDefaultTitle] = DEFAULT_BLACK_TEXT;",
-         "defaultColors[key_actionBarDefaultTitle] = 0xffffffff;"),
+         "defaultColors[key_actionBarDefaultTitle] = 0xff111b21;"),
         ("defaultColors[key_actionBarDefaultSubtitle] = 0xff79817e;",
-         "defaultColors[key_actionBarDefaultSubtitle] = 0xffd7ece7;"),
+         "defaultColors[key_actionBarDefaultSubtitle] = 0xff667781;"),
         ("defaultColors[key_actionBarDefaultSearch] = DEFAULT_BLACK_TEXT;",
-         "defaultColors[key_actionBarDefaultSearch] = 0xffffffff;"),
+         "defaultColors[key_actionBarDefaultSearch] = 0xff111b21;"),
         ("defaultColors[key_actionBarDefaultSearchPlaceholder] = 0xff79817e;",
-         "defaultColors[key_actionBarDefaultSearchPlaceholder] = 0xb3ffffff;"),
+         "defaultColors[key_actionBarDefaultSearchPlaceholder] = 0xff8696a0;"),
         ("defaultColors[key_actionBarDefaultSelector] = 0x121a1d21;",
-         "defaultColors[key_actionBarDefaultSelector] = 0x1affffff;"),
+         "defaultColors[key_actionBarDefaultSelector] = 0x14000000;"),
         ("defaultColors[key_chat_outBubble] = 0xffefffde;",
          "defaultColors[key_chat_outBubble] = 0xffdcf8c6;"),
         ("defaultColors[key_chat_outBubbleSelected] = 0xffd9f7c5;",
@@ -255,13 +255,13 @@ DARK_PALETTE = {
 }
 
 LIGHT_PALETTE = {
-    "actionBarDefault": "0xFF075E54",
-    "actionBarDefaultTitle": "0xFFFFFFFF",
-    "actionBarDefaultIcon": "0xFFFFFFFF",
-    "actionBarDefaultSubtitle": "0xFFD7ECE7",
-    "actionBarDefaultSearch": "0xFFFFFFFF",
-    "actionBarDefaultSearchPlaceholder": "0xB3FFFFFF",
-    "actionBarDefaultSelector": "0x1AFFFFFF",
+    "actionBarDefault": "0xFFFFFFFF",
+    "actionBarDefaultTitle": "0xFF111B21",
+    "actionBarDefaultIcon": "0xFF54656F",
+    "actionBarDefaultSubtitle": "0xFF667781",
+    "actionBarDefaultSearch": "0xFF111B21",
+    "actionBarDefaultSearchPlaceholder": "0xFF8696A0",
+    "actionBarDefaultSelector": "0x14000000",
     "windowBackgroundWhite": "0xFFFFFFFF",
     "dialogBackground": "0xFFFFFFFF",
     "dialogBackgroundGray": "0xFFF0F0F0",
@@ -816,6 +816,293 @@ patch(
 )
 
 changes.append("chat list: WhatsApp pill placeholder, flat rows, chip colours, flat four-tab bottom bar")
+
+UPDATES_JAVA = r"""
+package org.telegram.ui;
+
+import android.content.Context;
+import android.view.View;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ChatObject;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.R;
+import org.telegram.messenger.Utilities;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.Components.UItem;
+import org.telegram.ui.Components.UniversalAdapter;
+import org.telegram.ui.Components.UniversalFragment;
+
+import java.util.ArrayList;
+import java.util.Collections;
+
+/**
+ * NelliGram: the Updates tab, the way WhatsApp has one - the channels the user follows,
+ * newest first, each one opening the channel. Channels are the broadcast channels of the
+ * dialogs list: a channel is a chat with a negative dialog id that is not a megagroup.
+ */
+public class NelliGramUpdatesActivity extends UniversalFragment implements NotificationCenter.NotificationCenterDelegate {
+
+    private final ArrayList<Long> channels = new ArrayList<>();
+    /** the row's dots button does nothing: the whole row opens the channel */
+    private final Utilities.Callback2<Long, View> noMenu = (chatId, anchor) -> {
+    };
+
+    public NelliGramUpdatesActivity() {
+        super();
+        android.os.Bundle args = new android.os.Bundle();
+        args.putBoolean("hasMainTabs", true);
+        arguments = args;
+    }
+
+    @Override
+    public boolean onFragmentCreate() {
+        final NotificationCenter center = NotificationCenter.getInstance(currentAccount);
+        center.addObserver(this, NotificationCenter.dialogsNeedReload);
+        center.addObserver(this, NotificationCenter.updateInterfaces);
+        reloadChannels();
+        return super.onFragmentCreate();
+    }
+
+    @Override
+    public void onFragmentDestroy() {
+        final NotificationCenter center = NotificationCenter.getInstance(currentAccount);
+        center.removeObserver(this, NotificationCenter.dialogsNeedReload);
+        center.removeObserver(this, NotificationCenter.updateInterfaces);
+        super.onFragmentDestroy();
+    }
+
+    @Override
+    public void didReceivedNotification(int id, int account, Object... args) {
+        if (id == NotificationCenter.dialogsNeedReload || id == NotificationCenter.updateInterfaces) {
+            reloadChannels();
+            if (listView != null && listView.adapter != null) {
+                listView.adapter.update(true);
+            }
+        }
+    }
+
+    private void reloadChannels() {
+        channels.clear();
+        try {
+            final MessagesController controller = getMessagesController();
+            final ArrayList<TLRPC.Dialog> dialogs = controller.getDialogs(0);
+            if (dialogs != null) {
+                for (int a = 0; a < dialogs.size(); a++) {
+                    final TLRPC.Dialog dialog = dialogs.get(a);
+                    if (dialog == null || dialog.id >= 0 || dialog.folder_id == 1) {
+                        continue;
+                    }
+                    final TLRPC.Chat chat = controller.getChat(-dialog.id);
+                    if (chat == null || !ChatObject.isChannel(chat) || chat.megagroup) {
+                        continue;
+                    }
+                    channels.add(-dialog.id);
+                }
+            }
+            Collections.sort(channels, (first, second) -> {
+                final TLRPC.Dialog a = controller.getDialog(first);
+                final TLRPC.Dialog b = controller.getDialog(second);
+                return Integer.compare(b == null ? 0 : b.date, a == null ? 0 : a.date);
+            });
+        } catch (Throwable ignore) {
+        }
+    }
+
+    @Override
+    public View createView(Context context) {
+        final View view = super.createView(context);
+        // a page of the main tabs has no back arrow and nothing to go back to
+        if (actionBar != null) {
+            actionBar.setBackButtonDrawable(null);
+            actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+                @Override
+                public void onItemClick(int id) {
+                }
+            });
+        }
+        return view;
+    }
+
+    @Override
+    protected CharSequence getTitle() {
+        return getString(R.string.NewsTitle);
+    }
+
+    @Override
+    protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        if (channels.isEmpty()) {
+            items.add(UItem.asButton(-1, "No channels yet").setEnabled(false));
+        } else {
+            for (int a = 0; a < channels.size(); a++) {
+                items.add(NewsHiddenChannelsActivity.ChannelRow.of(channels.get(a), noMenu));
+            }
+        }
+    }
+
+    @Override
+    protected void onClick(UItem item, View view, int position, float x, float y) {
+        if (item.dialogId != 0) {
+            openChannel(item.dialogId);
+        }
+    }
+
+    @Override
+    protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
+        return false;
+    }
+
+    private void openChannel(long chatId) {
+        if (chatId == 0) {
+            return;
+        }
+        final android.os.Bundle args = new android.os.Bundle();
+        args.putLong("chat_id", chatId);
+        if (getMessagesController().checkCanOpenChat(args, this)) {
+            presentFragment(new ChatActivity(args));
+        }
+    }
+}
+"""
+
+
+
+
+# 13. the main tabs, in the WhatsApp order: Chats, Calls, Updates, Contacts.
+#     Upstream picks the pages from the news_feed and Calls-tab config, so the
+#     pages and the bar are pinned here: 0 Chats, 1 Calls, 2 Updates, 3 Contacts.
+write_res(
+    "TMessagesProj/src/main/java/org/telegram/ui/NelliGramUpdatesActivity.java",
+    UPDATES_JAVA,
+)
+
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java",
+    [
+        ("    private int positionChats() {\n        return newsTabShown ? 1 : 0;\n    }\n"
+         "    private int positionNewsOrContacts() {\n        return newsTabShown ? 0 : 1;\n    }\n"
+         "    /** Settings, or Calls when the user asked for that tab; with News there is no Calls tab. */\n"
+         "    private static final int POSITION_CALLS_OR_SETTINGS = 2;\n"
+         "    private static final int POSITION_PROFILE = 3;",
+         "    private int positionChats() {\n        return 0;\n    }\n"
+         "    private int positionNewsOrContacts() {\n        return 2;\n    }\n"
+         "    /** NelliGram: fixed pages, Chats 0, Calls 1, Updates 2, Contacts 3. */\n"
+         "    private static final int POSITION_CALLS_OR_SETTINGS = 1;\n"
+         "    private static final int POSITION_PROFILE = 3;"),
+        ("    private static final int[] TABS_ORDER = {INDEX_NEWS, INDEX_CHATS, INDEX_CONTACTS, INDEX_SETTINGS, INDEX_CALLS, INDEX_PROFILE};",
+         "    private static final int[] TABS_ORDER = {INDEX_CHATS, INDEX_CALLS, INDEX_NEWS, INDEX_CONTACTS};"),
+        ("            case INDEX_CHATS: return positionChats();\n"
+         "            case INDEX_NEWS:\n"
+         "            case INDEX_CONTACTS: return positionNewsOrContacts();\n"
+         "            case INDEX_SETTINGS:\n"
+         "            case INDEX_CALLS: return POSITION_CALLS_OR_SETTINGS;\n"
+         "            default: return POSITION_PROFILE;",
+         "            case INDEX_CHATS: return 0;\n"
+         "            case INDEX_CALLS: return 1;\n"
+         "            case INDEX_NEWS: return 2;\n"
+         "            case INDEX_CONTACTS: return 3;\n"
+         "            case INDEX_SETTINGS: return 1;\n"
+         "            default: return 3;"),
+        ("        newsTabShown = getMessagesController().newsFeedAllowed();\n"
+         "        callsTabShown = getMessagesController().callsTabShown();",
+         "        newsTabShown = true;\n"
+         "        callsTabShown = true;"),
+        ("    private void checkOptionalTabs() {\n"
+         "        final boolean news = getMessagesController().newsFeedAllowed();\n"
+         "        final boolean calls = getMessagesController().callsTabShown();",
+         "    private void checkOptionalTabs() {\n"
+         "        final boolean news = true;\n"
+         "        final boolean calls = true;"),
+        ("            tabsView.setViewVisible(tabs[INDEX_NEWS], newsTabShown, animated);\n"
+         "            tabsView.setViewVisible(tabs[INDEX_CONTACTS], !newsTabShown, animated);\n"
+         "            tabsView.setViewVisible(tabs[INDEX_SETTINGS], !callsTabShown, animated);\n"
+         "            tabsView.setViewVisible(tabs[INDEX_CALLS], callsTabShown, animated);",
+         "            tabsView.setViewVisible(tabs[INDEX_CHATS], true, animated);\n"
+         "            tabsView.setViewVisible(tabs[INDEX_CALLS], true, animated);\n"
+         "            tabsView.setViewVisible(tabs[INDEX_CONTACTS], true, animated);"),
+        ("        if (position == positionNewsOrContacts()) {\n"
+         "            if (newsTabShown) {\n"
+         "                return new NewsActivity();\n"
+         "            }\n"
+         "            Bundle args = new Bundle();\n"
+         "            args.putBoolean(\"needPhonebook\", true);\n"
+         "            args.putBoolean(\"needFinishFragment\", false);\n"
+         "            args.putBoolean(\"hasMainTabs\", true);\n"
+         "            return new ContactsActivity(args);\n"
+         "        } else if (position == POSITION_CALLS_OR_SETTINGS) {",
+         "        if (position == positionNewsOrContacts()) {\n"
+         "            return new NelliGramUpdatesActivity();\n"
+         "        } else if (position == POSITION_CALLS_OR_SETTINGS) {"),
+        ("        } else if (position == POSITION_PROFILE) {\n"
+         "            Bundle args = new Bundle();\n"
+         "            args.putLong(\"user_id\", UserConfig.getInstance(currentAccount).getClientUserId());\n"
+         "            args.putBoolean(\"my_profile\", true);\n"
+         "            // args.putBoolean(\"expandPhoto\", true);\n"
+         "            args.putBoolean(\"hasMainTabs\", true);\n"
+         "            return new ProfileActivity(args);\n"
+         "        }",
+         "        } else if (position == POSITION_PROFILE) {\n"
+         "            Bundle args = new Bundle();\n"
+         "            args.putBoolean(\"needPhonebook\", true);\n"
+         "            args.putBoolean(\"needFinishFragment\", false);\n"
+         "            args.putBoolean(\"hasMainTabs\", true);\n"
+         "            return new ContactsActivity(args);\n"
+         "        }"),
+        ("            if (currentPosition != POSITION_PROFILE) {\n"
+         "                dropFragmentAtPosition(POSITION_PROFILE);\n"
+         "            }",
+         "            // NelliGram: Contacts keeps its page"),
+    ],
+)
+changes.append("tabs: Chats, Calls, Updates, Contacts with a channel list on Updates")
+
+# 14. Settings leaves the tab bar and becomes the last item of the three-dot menu
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("        if (true) {\n"
+         "            io.add(R.drawable.msg_settings_old, getString(R.string.Settings), () -> {\n"
+         "                presentFragment(new SettingsActivity());\n"
+         "            });\n"
+         "        }\n",
+         ""),
+        ("        io.show();\n        io.setTranslationY(-dp(64));",
+         "        io.addGap();\n"
+         "        io.add(R.drawable.msg_settings_old, getString(R.string.Settings), () -> {\n"
+         "            presentFragment(new SettingsActivity());\n"
+         "        });\n"
+         "        io.show();\n        io.setTranslationY(-dp(64));"),
+        ("        searchItem = menu.addItem(0, R.drawable.outline_header_search).setIsSearchField(true, false);",
+         "        searchItem = menu.addItem(0, R.drawable.outline_header_search).setIsSearchField(true, false);\n"
+         "        final ActionBarMenuItem nelliBotItem = menu.addItem(1002, 0);\n"
+         "        nelliBotItem.setText(\"Ask Nelli AI\");\n"
+         "        nelliBotItem.setContentDescription(\"Ask Nelli AI\");\n"
+         "        nelliBotItem.setOnClickListener(v -> {\n"
+         "            final String nelliBot = org.telegram.messenger.BuildVars.NELLI_BOT_USERNAME;\n"
+         "            if (TextUtils.isEmpty(nelliBot)) {\n"
+         "                BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(R.raw.info, \"Nelli AI is not set up yet\").show();\n"
+         "            } else {\n"
+         "                getMessagesController().openByUserName(nelliBot, DialogsActivity.this, 0);\n"
+         "            }\n"
+         "        });"),
+    ],
+)
+changes.append("Settings: last item of the three-dot menu, bot button slot in the header")
+
+# 15. the Nelli AI bot username: one value, empty means no button at all
+patch(
+    "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java",
+    [
+        ("    public static boolean CHECK_UPDATES = true;",
+         "    public static boolean CHECK_UPDATES = true;\n"
+         "    // Nelli AI: the bot the header button opens, empty means no button\n"
+         "    public static String NELLI_BOT_USERNAME = \"\";"),
+    ],
+)
+
 
 print("nelligram brand patch applied:")
 for c in changes:
