@@ -60,6 +60,24 @@ jobs:
           ls "$ANDROID_HOME/ndk"
           df -h /
 
+      - name: signing key
+        env:
+          KS_B64: ${{ secrets.NELLIGRAM_KEYSTORE_BASE64 }}
+          KS_STORE: ${{ secrets.NELLIGRAM_KEYSTORE_PASSWORD }}
+          KS_KEY: ${{ secrets.NELLIGRAM_KEY_PASSWORD }}
+          KS_ALIAS: ${{ secrets.NELLIGRAM_KEY_ALIAS }}
+        run: |
+          set -e
+          for v in KS_B64 KS_STORE KS_KEY KS_ALIAS; do
+            eval "val=\$$v"
+            if [ -z "$val" ]; then echo "::error::$v is empty"; exit 1; fi
+          done
+          printf '%s' "$KS_B64" | base64 -d > TMessagesProj/config/release.keystore
+          sed -i "s|^RELEASE_STORE_PASSWORD=.*|RELEASE_STORE_PASSWORD=$KS_STORE|" gradle.properties
+          sed -i "s|^RELEASE_KEY_PASSWORD=.*|RELEASE_KEY_PASSWORD=$KS_KEY|" gradle.properties
+          sed -i "s|^RELEASE_KEY_ALIAS=.*|RELEASE_KEY_ALIAS=$KS_ALIAS|" gradle.properties
+          ls -l TMessagesProj/config/release.keystore
+
       - name: brand patch
         env:
           TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
@@ -82,7 +100,7 @@ jobs:
         run: |
           set -o pipefail
           for attempt in 1 2 3; do
-            if ./gradlew :TMessagesProj_App:assembleAfatDebug --stacktrace --no-daemon 2>&1 | tee /tmp/build.log; then
+            if ./gradlew :TMessagesProj_App:assembleAfatRelease --stacktrace --no-daemon 2>&1 | tee /tmp/build.log; then
               exit 0
             fi
             if grep -qE 'status code 429|Could not resolve|Could not GET|Connection reset|Read timed out' /tmp/build.log; then
@@ -109,7 +127,8 @@ jobs:
       - name: collect apk
         run: |
           find . -name '*.apk' -path '*outputs*' -print
-          APK=$(find . -name '*.apk' -path '*outputs*' | head -1)
+          APK=$(find . -name '*arm64-v8a*.apk' -path '*outputs*' | head -1)
+          if [ -z "$APK" ]; then APK=$(find . -name '*.apk' -path '*outputs*' | head -1); fi
           test -n "$APK" || (echo "no apk produced" && exit 1)
           cp "$APK" NelliGram.apk
           ls -l NelliGram.apk
