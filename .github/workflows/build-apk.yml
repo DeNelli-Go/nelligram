@@ -66,6 +66,18 @@ jobs:
           TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: python3 .github/nelligram-brand.py
 
+      - name: java syntax check
+        run: |
+          set -e
+          F=TMessagesProj/src/main/java/org/telegram/ui/NelliGramUpdate.java
+          javac -proc:none -d /tmp/syntax "$F" > /tmp/syntax.log 2>&1 || true
+          if grep -qE 'error: (unclosed|illegal|not a statement|reached end of file)|error: .*expected' /tmp/syntax.log; then
+            echo "generated java has a syntax error"
+            cat /tmp/syntax.log
+            exit 1
+          fi
+          echo "generated java syntax ok"
+
       - name: build
         run: |
           set -o pipefail
@@ -77,10 +89,22 @@ jobs:
               echo "::warning::dependency download failed on attempt $attempt, retrying in 60s"
               sleep 60
             else
+              echo "build failed on attempt $attempt"
+              tail -n 300 /tmp/build.log || true
+              free -m || true
+              df -h || true
               exit 1
             fi
           done
           exit 1
+
+      - name: build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: /tmp/build.log
+          if-no-files-found: ignore
 
       - name: collect apk
         run: |
@@ -89,6 +113,11 @@ jobs:
           test -n "$APK" || (echo "no apk produced" && exit 1)
           cp "$APK" NelliGram.apk
           ls -l NelliGram.apk
+
+      - name: checksum
+        run: |
+          sha256sum NelliGram.apk | awk '{print $1"  NelliGram.apk"}' > NelliGram.apk.sha256
+          cat NelliGram.apk.sha256
 
       - name: upload artifact
         uses: actions/upload-artifact@v4
@@ -109,6 +138,8 @@ jobs:
             This build ships its own Telegram api_id, which is the piece the login step needs. Test signing in with your number and report anything that breaks.
 
             Debug build, arm64 only, Android 6 and up, package org.telegram.messenger.beta.
-          files: NelliGram.apk
+          files: |
+            NelliGram.apk
+            NelliGram.apk.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
