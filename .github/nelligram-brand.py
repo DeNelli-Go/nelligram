@@ -1099,7 +1099,7 @@ patch(
         ("    public static boolean CHECK_UPDATES = true;",
          "    public static boolean CHECK_UPDATES = true;\n"
          "    // Nelli AI: the bot the header button opens, empty means no button\n"
-         "    public static String NELLI_BOT_USERNAME = \"\";"),
+         "    public static String NELLI_BOT_USERNAME = \"NelliAI_bot\";"),
     ],
 )
 
