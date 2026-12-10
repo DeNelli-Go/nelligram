@@ -411,6 +411,7 @@ UPDATE_JAVA = '''package org.telegram.ui;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -440,10 +441,80 @@ public class NelliGramUpdate {
 
     private static final String RELEASES_API = "https://api.github.com/repos/DeNelli-Go/nelligram/releases?per_page=30";
     private static final String APK_NAME = "nelligram-update.apk";
+    static final int INSTALL_PERMISSION_REQUEST = 0x4E47;
+    private static final String PREFS = "nelligram_update";
     private static volatile boolean busy;
+    private static volatile boolean downloading;
+
+    private static SharedPreferences pending(Activity activity) {
+        return activity.getSharedPreferences(PREFS, Activity.MODE_PRIVATE);
+    }
+
+    private static File apkFile(Activity activity) {
+        return new File(new File(activity.getFilesDir(), "cache"), APK_NAME);
+    }
+
+    static boolean handleInstallPermissionResult(Activity activity, int requestCode) {
+        if (requestCode != INSTALL_PERMISSION_REQUEST) {
+            return false;
+        }
+        if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
+            Toast.makeText(activity, "Install permission was not granted. The verified download is saved for when you retry.", Toast.LENGTH_LONG).show();
+        } else {
+            resumePending(activity);
+        }
+        return true;
+    }
+
+    static void onHostResumed(Activity activity) {
+        if (Build.VERSION.SDK_INT >= 26 && activity.getPackageManager().canRequestPackageInstalls()) {
+            resumePending(activity);
+        }
+    }
+
+    private static boolean resumePending(Activity activity) {
+        final SharedPreferences prefs = pending(activity);
+        final String hash = prefs.getString("sha256", null);
+        if (hash == null) {
+            return false;
+        }
+        if (downloading) {
+            return true;
+        }
+        final File apk = apkFile(activity);
+        if (!apk.isFile()) {
+            prefs.edit().clear().apply();
+            return false;
+        }
+        final long size = prefs.getLong("size", 0);
+        downloading = true;
+        new Thread(() -> {
+            final String error = verify(activity, apk, hash, size);
+            activity.runOnUiThread(() -> {
+                downloading = false;
+                if (error != null) {
+                    prefs.edit().clear().apply();
+                    apk.delete();
+                    Toast.makeText(activity, "Update cancelled: " + error, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                install(activity, apk);
+            });
+        }, "NelliGramUpdateResume").start();
+        return true;
+    }
+
+    // The afat build plugin maps the base code to base * 10 + 9 in the APK manifest.
+    private static long releaseVersionCode(int tagNumber) {
+        return ((long) VERSION_BASE + tagNumber) * 10L + 9;
+    }
+
+    private static long versionCode(PackageInfo info) {
+        return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+    }
 
     public static void check(final Activity activity, final boolean manual) {
-        if (activity == null || busy) {
+        if (activity == null || busy || downloading || resumePending(activity)) {
             return;
         }
         busy = true;
@@ -458,7 +529,9 @@ public class NelliGramUpdate {
                 long apkSize = 0;
                 String shaUrl = null;
                 String error = null;
+                long installedCode = 0;
                 try {
+                    installedCode = versionCode(activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0));
                     JSONArray releases = new JSONArray(httpGet(RELEASES_API));
                     JSONObject newest = null;
                     for (int r = 0; r < releases.length(); r++) {
@@ -498,6 +571,7 @@ public class NelliGramUpdate {
                     error = "Could not reach GitHub: " + e.getMessage();
                 }
                 final int fLatest = latest;
+                final long fInstalledCode = installedCode;
                 final String fUrl = apkUrl;
                 final long fSize = apkSize;
                 final String fSha = shaUrl;
@@ -512,25 +586,25 @@ public class NelliGramUpdate {
                             }
                             return;
                         }
-                        if (fUrl == null || VERSION_BASE + fLatest <= BUILD) {
+                        if (fUrl == null || releaseVersionCode(fLatest) <= fInstalledCode) {
                             if (manual) {
-                                Toast.makeText(activity, "NelliGram is up to date (version " + BUILD + ").", Toast.LENGTH_LONG).show();
+                                Toast.makeText(activity, "NelliGram is up to date (versionCode " + fInstalledCode + ").", Toast.LENGTH_LONG).show();
                             }
                             return;
                         }
-                        showDialog(activity, fLatest, fUrl, fSize, fSha);
+                        showDialog(activity, fLatest, fInstalledCode, fUrl, fSize, fSha);
                     }
                 });
             }
         }, "NelliGramUpdateCheck").start();
     }
 
-    private static void showDialog(final Activity activity, int latest, final String url, long size, final String shaUrl) {
+    private static void showDialog(final Activity activity, int latest, long installedCode, final String url, long size, final String shaUrl) {
         String sizeText = size > 0 ? (size / (1024 * 1024)) + " MB" : "size unknown";
         try {
             new AlertDialog.Builder(activity)
                     .setTitle("Update available")
-                    .setMessage("Version " + (VERSION_BASE + latest) + " is ready. You are on version " + BUILD + ".\\n\\nDownload it now? (" + sizeText + ")")
+                    .setMessage("Version " + releaseVersionCode(latest) + " is ready. Your installed build is " + installedCode + ".\\n\\nDownload it now? (" + sizeText + ")")
                     .setPositiveButton("Download", (dialog, which) -> download(activity, url, shaUrl, size))
                     .setNegativeButton("Later", null)
                     .show();
@@ -539,13 +613,17 @@ public class NelliGramUpdate {
     }
 
     private static void download(final Activity activity, final String url, final String shaUrl, final long size) {
+        if (downloading) {
+            return;
+        }
+        downloading = true;
         Toast.makeText(activity, "Downloading update...", Toast.LENGTH_SHORT).show();
         new Thread(new Runnable() {
             @Override
             public void run() {
                 final File dir = new File(activity.getFilesDir(), "cache");
                 dir.mkdirs();
-                final File out = new File(dir, APK_NAME);
+                final File out = apkFile(activity);
                 String error = null;
                 try {
                     String expected = shaUrl == null ? null : httpGet(shaUrl).trim();
@@ -563,6 +641,9 @@ public class NelliGramUpdate {
                             break;
                         }
                     }
+                    if (error == null && !pending(activity).edit().putString("sha256", expected).putLong("size", size).commit()) {
+                        error = "the verified download could not be saved.";
+                    }
                 } catch (Throwable e) {
                     error = e.getMessage() == null ? "download failed" : e.getMessage();
                 }
@@ -570,7 +651,9 @@ public class NelliGramUpdate {
                 activity.runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
+                        downloading = false;
                         if (fError != null) {
+                            pending(activity).edit().clear().apply();
                             try {
                                 out.delete();
                             } catch (Throwable ignore) {
@@ -588,10 +671,9 @@ public class NelliGramUpdate {
     private static void install(Activity activity, File apk) {
         try {
             if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
-                Toast.makeText(activity, "Allow NelliGram to install apps, then tap Check for updates again.", Toast.LENGTH_LONG).show();
+                Toast.makeText(activity, "Allow NelliGram to install updates, then press Back to continue.", Toast.LENGTH_LONG).show();
                 Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.getPackageName()));
-                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                activity.startActivity(settings);
+                activity.startActivityForResult(settings, INSTALL_PERMISSION_REQUEST);
                 return;
             }
             Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".provider", apk);
@@ -599,6 +681,7 @@ public class NelliGramUpdate {
             intent.setDataAndType(uri, "application/vnd.android.package-archive");
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             activity.startActivity(intent);
+            pending(activity).edit().clear().apply();
         } catch (Throwable e) {
             Toast.makeText(activity, "Could not start the installer: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
@@ -672,7 +755,7 @@ public class NelliGramUpdate {
         if (!archiveCert.equals(installedCert)) {
             return "the update is signed with a different key than the installed app.";
         }
-        if (archive.versionCode <= installed.versionCode) {
+        if (versionCode(archive) <= versionCode(installed)) {
             return "the downloaded build is not newer than the installed one.";
         }
         return null;
@@ -771,7 +854,18 @@ patch(
     ],
 )
 
-changes.append("Settings: Check for updates row wired to the GitHub release feed")
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java",
+    [
+        ('        if (GramWalletStorageAuth.onActivityResult(this, requestCode, resultCode)) return;',
+         '        if (NelliGramUpdate.handleInstallPermissionResult(this, requestCode)) return;\n'
+         '        if (GramWalletStorageAuth.onActivityResult(this, requestCode, resultCode)) return;'),
+        ('    protected void onResume() {\n        super.onResume();\n        WidgetMedia.onAppPaused(false);',
+         '    protected void onResume() {\n        super.onResume();\n        NelliGramUpdate.onHostResumed(this);\n        WidgetMedia.onAppPaused(false);'),
+    ],
+)
+
+changes.append("Updater: continue with the saved and re-verified APK after the install permission prompt")
 
 # 11. Telegram API credentials from the build environment (repo secrets)
 #    Telegram only accepts its own api_id from its own app signature, so a
