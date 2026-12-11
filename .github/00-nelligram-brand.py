@@ -2230,3 +2230,20 @@ patch(
     ],
 )
 changes.append("Calls and Contacts: stock green circular buttons no longer added")
+
+# 24. build 45: the active-tab pill was centred on the cell, not on the icon, so it
+# drifted off the icon while the tabs animated. Centre it on the icon's own bounds.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/Components/glass/GlassTabView.java",
+    [
+        ("            final float nelliPillW = Math.min(viewWidth, dpf2(36));\n"
+         "            final float nelliPillH = dpf2(22);\n"
+         "            tmpRectF.set((viewWidth - nelliPillW) / 2f, dpf2(1), (viewWidth + nelliPillW) / 2f, dpf2(1) + nelliPillH);",
+         "            final float nelliPillW = Math.min(viewWidth, dpf2(36));\n"
+         "            final float nelliPillH = dpf2(22);\n"
+         "            final float nelliCx = imageView.getX() + imageView.getWidth() / 2f;\n"
+         "            final float nelliCy = imageView.getY() + imageView.getHeight() / 2f;\n"
+         "            tmpRectF.set(nelliCx - nelliPillW / 2f, nelliCy - nelliPillH / 2f, nelliCx + nelliPillW / 2f, nelliCy + nelliPillH / 2f);"),
+    ],
+)
+changes.append("active-tab pill centred on the icon so it tracks the tab animation")
