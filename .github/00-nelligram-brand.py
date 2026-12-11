@@ -46,6 +46,8 @@ resdir.mkdir(parents=True, exist_ok=True)
     '    <string name="MainTabsContacts">Contacts</string>\n'
     '    <string name="MainTabsChats">Chats</string>\n'
     '    <string name="MainTabsCalls">Calls</string>\n'
+    '    <string name="MakeYourFirstCall">No calls yet</string>\n'
+    '    <string name="MakeYourFirstCallHint">Your call history will appear here</string>\n'
     "</resources>\n",
     encoding="utf-8",
 )
@@ -2177,3 +2179,23 @@ patch(
     ],
 )
 changes.append("footer: flat opaque full-width bar instead of the inset blurred capsule")
+
+# 21. build 42: swiping a chat row archived it, which is Telegram's default swipe
+# action and not what this app should do. Default the swipe to mark-as-read instead.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java",
+    [
+        ("        } else if (!MessagesController.getInstance(currentAccount).dialogFilters.isEmpty()) {\n"
+         "            return SwipeGestureSettingsView.SWIPE_GESTURE_FOLDERS;\n"
+         "\n"
+         "        }\n"
+         "        return SwipeGestureSettingsView.SWIPE_GESTURE_ARCHIVE;",
+         "        } else if (!MessagesController.getInstance(currentAccount).dialogFilters.isEmpty()) {\n"
+         "            return SwipeGestureSettingsView.SWIPE_GESTURE_FOLDERS;\n"
+         "\n"
+         "        }\n"
+         "        // NelliGram: a swipe marks the chat read; it never archives it\n"
+         "        return SwipeGestureSettingsView.SWIPE_GESTURE_READ;"),
+    ],
+)
+changes.append("chat rows: swipe marks as read instead of archiving")
