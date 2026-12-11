@@ -2315,3 +2315,82 @@ patch(
     ],
 )
 changes.append("profiles: numeric user or chat ID row next to the username")
+
+# 29. build 50: hidden chats. Hide selected chats from the selection menu, keep them
+# in a per-account set, drop them from the list, and reveal them again by long-pressing
+# the NelliGram title.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("    private int nelliFilter;",
+         "    private static final int nelliHide = 1100;\n"
+         "    private HashSet<String> nelliHidden = new HashSet<>();\n"
+         "    private boolean nelliShowHidden;\n"
+         "    private int nelliFilter;"),
+        ("        nelliFavorites = new HashSet<>(nelliFavoritePrefs().getStringSet(\"dialogs\", new HashSet<>()));",
+         "        nelliFavorites = new HashSet<>(nelliFavoritePrefs().getStringSet(\"dialogs\", new HashSet<>()));\n"
+         "        nelliHidden = new HashSet<>(nelliFavoritePrefs().getStringSet(\"hidden\", new HashSet<>()));"),
+        ("            return nelliFilteredDialogs();",
+         "            return nelliApplyHidden(nelliFilteredDialogs());"),
+        ("            return messagesController.getDialogs(folderId);",
+         "            return nelliApplyHidden(messagesController.getDialogs(folderId));"),
+        ("    private boolean isNelliChatList() {",
+         "    private ArrayList<TLRPC.Dialog> nelliApplyHidden(ArrayList<TLRPC.Dialog> list) {\n"
+         "        if (nelliShowHidden || nelliHidden.isEmpty() || list == null || list.isEmpty()) {\n"
+         "            return list;\n"
+         "        }\n"
+         "        final ArrayList<TLRPC.Dialog> out = new ArrayList<>(list.size());\n"
+         "        for (int a = 0; a < list.size(); a++) {\n"
+         "            final TLRPC.Dialog d = list.get(a);\n"
+         "            if (d != null && nelliHidden.contains(String.valueOf(d.id))) continue;\n"
+         "            out.add(d);\n"
+         "        }\n"
+         "        return out;\n"
+         "    }\n"
+         "\n"
+         "    private void nelliHideSelected() {\n"
+         "        if (selectedDialogs == null || selectedDialogs.isEmpty()) return;\n"
+         "        final HashSet<String> hidden = new HashSet<>(nelliFavoritePrefs().getStringSet(\"hidden\", new HashSet<>()));\n"
+         "        for (int a = 0; a < selectedDialogs.size(); a++) {\n"
+         "            hidden.add(String.valueOf(selectedDialogs.get(a)));\n"
+         "        }\n"
+         "        nelliFavoritePrefs().edit().putStringSet(\"hidden\", hidden).apply();\n"
+         "        nelliHidden = hidden;\n"
+         "        nelliShowHidden = false;\n"
+         "        selectedDialogs.clear();\n"
+         "        if (actionMode != null) actionMode.finish();\n"
+         "        nelliInvalidateFiltered();\n"
+         "        if (viewPages != null) {\n"
+         "            for (int a = 0; a < viewPages.length; a++) {\n"
+         "                if (viewPages[a] != null && viewPages[a].dialogsAdapter != null) viewPages[a].dialogsAdapter.notifyDataSetChanged();\n"
+         "            }\n"
+         "        }\n"
+         "        updateVisibleRows(0);\n"
+         "        BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(R.raw.info, \"Chat hidden. Long-press the title to show hidden chats.\").show();\n"
+         "    }\n"
+         "\n"
+         "    private boolean isNelliChatList() {"),
+        ("        blockItem = otherItem.addSubItem(block, R.drawable.msg_block, LocaleController.getString(R.string.BlockUser));",
+         "        blockItem = otherItem.addSubItem(block, R.drawable.msg_block, LocaleController.getString(R.string.BlockUser));\n"
+         "        otherItem.addSubItem(nelliHide, R.drawable.msg_archive, \"Hide chat\");"),
+        ("                } else if (id == pin || id == read || id == delete || id == clear || id == mute || id == archive || id == block || id == archive2 || id == pin2) {",
+         "                } else if (id == nelliHide) {\n"
+         "                    nelliHideSelected();\n"
+         "                } else if (id == pin || id == read || id == delete || id == clear || id == mute || id == archive || id == block || id == archive2 || id == pin2) {"),
+        ("        nelliTitle.setTypeface(org.telegram.messenger.AndroidUtilities.bold());",
+         "        nelliTitle.setTypeface(org.telegram.messenger.AndroidUtilities.bold());\n"
+         "        nelliTitle.setOnLongClickListener(v -> {\n"
+         "            nelliShowHidden = !nelliShowHidden;\n"
+         "            nelliInvalidateFiltered();\n"
+         "            if (viewPages != null) {\n"
+         "                for (int a = 0; a < viewPages.length; a++) {\n"
+         "                    if (viewPages[a] != null && viewPages[a].dialogsAdapter != null) viewPages[a].dialogsAdapter.notifyDataSetChanged();\n"
+         "                }\n"
+         "            }\n"
+         "            updateVisibleRows(0);\n"
+         "            BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(R.raw.info, nelliShowHidden ? \"Hidden chats shown\" : \"Hidden chats hidden\").show();\n"
+         "            return true;\n"
+         "        });"),
+    ],
+)
+changes.append("hidden chats: hide from the selection menu, reveal by long-pressing the title")
