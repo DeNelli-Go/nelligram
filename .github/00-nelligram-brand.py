@@ -2211,3 +2211,22 @@ patch(
     ],
 )
 changes.append("footer wrapper painted opaque as well")
+
+# 23. build 44: WhatsApp has no green circular action button on Calls or Contacts.
+# Keep the button objects (their listeners and setButtonVisible calls still run)
+# but never add them to the view, so neither screen draws one.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/CallLogActivity.java",
+    [
+        ("\t\tcontentView.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParams());",
+         "\t\t// NelliGram: no green circular call button on this screen"),
+    ],
+)
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/ContactsActivity.java",
+    [
+        ("            contentView.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParams());",
+         "            // NelliGram: no green circular add-contact button on this screen"),
+    ],
+)
+changes.append("Calls and Contacts: stock green circular buttons no longer added")
