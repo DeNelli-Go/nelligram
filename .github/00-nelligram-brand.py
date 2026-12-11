@@ -2278,3 +2278,40 @@ changes.append("light mode restored: theme decides dark/light, compose button fo
 # is gone: day.attheme keeps the WhatsApp light palette, night.attheme keeps the dark
 # one, and defaultColors stays the stock light table.
 changes.append("light mode: night palette no longer forced into the day theme or default colours")
+
+# 28. build 49: profiles show the numeric ID next to the username - the user id on a
+# user profile, the chat id on a group or channel.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java",
+    [
+        ("    private int usernameRow;",
+         "    private int usernameRow;\n"
+         "    private int nelliIdRow;"),
+        ("        usernameRow = -1;",
+         "        usernameRow = -1;\n"
+         "        nelliIdRow = -1;"),
+        ("                if (user != null && username != null) {\n"
+         "                    usernameRow = rowCount++;\n"
+         "                }",
+         "                if (user != null && username != null) {\n"
+         "                    usernameRow = rowCount++;\n"
+         "                }\n"
+         "                if (user != null) {\n"
+         "                    nelliIdRow = rowCount++;\n"
+         "                }"),
+        ("            usernameRow = rowCount++;\n"
+         "            if (actionsView == null) {",
+         "            usernameRow = rowCount++;\n"
+         "            nelliIdRow = rowCount++;\n"
+         "            if (actionsView == null) {"),
+        ("            } else if (position == usernameRow || position == setUsernameRow) {",
+         "            } else if (position == usernameRow || position == setUsernameRow || position == nelliIdRow) {"),
+        ("                    } else if (position == usernameRow) {\n"
+         "                        String username = null;",
+         "                    } else if (position == nelliIdRow) {\n"
+         "                        detailCell.setTextAndValue(\"ID\", String.valueOf(Math.abs(userId != 0 ? userId : chatId)), false);\n"
+         "                    } else if (position == usernameRow) {\n"
+         "                        String username = null;"),
+    ],
+)
+changes.append("profiles: numeric user or chat ID row next to the username")
