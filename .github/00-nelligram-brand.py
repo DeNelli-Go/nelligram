@@ -2139,3 +2139,25 @@ patch(
     ],
 )
 changes.append("DialogsActivity: folders reloaded on every page build, not only the first")
+
+# 19. build 39: the compose button was added to contentView, whose width runs past
+# the screen, so it sat half off the right edge and over the tab bar; attach it to
+# the fragment root and lift it clear of the footer. The active-tab pill is smaller
+# still so it hugs the icon instead of covering the label.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("        contentView.addView(nelliFab, LayoutHelper.createFrame(56, 56, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, 16));",
+         "        fragmentView.addView(nelliFab, LayoutHelper.createFrame(56, 56, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, DialogsActivity.MAIN_TABS_HEIGHT + 16));"),
+    ],
+)
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/Components/glass/GlassTabView.java",
+    [
+        ("            final float nelliPillW = Math.min(viewWidth, dpf2(44));\n"
+         "            final float nelliPillH = dpf2(28);",
+         "            final float nelliPillW = Math.min(viewWidth, dpf2(36));\n"
+         "            final float nelliPillH = dpf2(22);"),
+    ],
+)
+changes.append("compose button on the fragment root above the footer, active pill 36x22dp")
