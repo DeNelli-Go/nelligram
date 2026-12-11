@@ -1902,6 +1902,13 @@ patch(
          "                return nelliFilteredDialogs();\n"
          "            }\n"
          "            if (folderId == 0 && isAllChatsUnreadOnlyList()) {"),
+        ("            if (folderId == 0 && isAllChatsUnreadOnlyList()) {\n"
+         "                return messagesController.dialogsUnreadOnly;",
+         "            // NelliGram: the main chat list always shows every chat. Stock's\n"
+         "            // show-unread-only mode (or a frozen snapshot) leaves this list\n"
+         "            // holding just the service bots, and this UI has no toggle for it.\n"
+         "            if (folderId == 0 && !isNelliChatList() && isAllChatsUnreadOnlyList()) {\n"
+         "                return messagesController.dialogsUnreadOnly;"),
         ("    private void checkUi_filterTabsVisible() {\n"
          "        final float factor = getFilterTabsVisibilityFactor(true);",
          "    private void checkUi_filterTabsVisible() {\n"
