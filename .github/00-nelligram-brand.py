@@ -2060,3 +2060,19 @@ patch(
     ],
 )
 changes.append("build 31: flat header, no folder tab row, main pager takes horizontal drags")
+
+# 16. build 35: load the archived folder so its dialogs arrive and the Archived
+# row is drawn above the chat rows with its unread count. Upstream only ever
+# asks for folder 0, so folder 1 stayed empty, checkArchiveFolder() saw no
+# archived chats, no row was created and the archived chats were unreachable.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("            messagesController.loadDialogs(0, 0, 100, true);\n"
+         "            messagesController.loadHintDialogs();",
+         "            messagesController.loadDialogs(0, 0, 100, true);\n"
+         "            messagesController.loadDialogs(1, 0, 100, true);\n"
+         "            messagesController.loadHintDialogs();"),
+    ],
+)
+changes.append("DialogsActivity: archived folder 1 loaded, so the Archived row exists")
