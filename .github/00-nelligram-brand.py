@@ -401,52 +401,6 @@ key_chat_messagePanelCursor key_chat_messagePanelIcons key_chat_outBubbleSelecte
 key_chat_outBubble key_chat_outReplyLine key_chats_date key_chats_message key_divider
 """.split())
 
-_night = root / "TMessagesProj/src/main/assets/night.attheme"
-_tc = root / "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ThemeColors.java"
-if _night.exists() and _tc.exists():
-    _vals = {}
-    for _line in _night.read_text(encoding="utf-8").splitlines():
-        if "=" not in _line or _line.strip().startswith("//"):
-            continue
-        _k, _v = _line.split("=", 1)
-        _k = _k.strip()
-        _v = _v.strip()
-        try:
-            _vals[_k] = "0x%08x" % (int(_v) & 0xFFFFFFFF)
-        except ValueError:
-            continue
-    _text = _tc.read_text(encoding="utf-8")
-    _hits = 0
-    for _k, _v in _vals.items():
-        if ("key_" + _k) in _skip_keys:
-            continue
-        _text, _c = re.subn(r"(defaultColors\[key_" + re.escape(_k) + r"\]\s*=\s*)0x[0-9a-fA-F]{8}", lambda m: m.group(1) + _v, _text)
-        _hits += _c
-    _tc.write_text(_text, encoding="utf-8")
-    changes.append(f"dark: {_hits} default colours taken from the night palette")
-
-    # the bundled light themes carry the same night palette, so the app is dark
-    # whichever theme is selected
-    _skip_bare = {k[4:] for k in _skip_keys}
-    for _name in ("bluebubbles.attheme", "day.attheme", "arctic.attheme"):
-        _p = root / "TMessagesProj/src/main/assets" / _name
-        if not _p.exists():
-            continue
-        _out, _n = [], 0
-        for _line in _p.read_text(encoding="utf-8").splitlines():
-            if "=" in _line and not _line.strip().startswith("//"):
-                _k, _v = _line.split("=", 1)
-                _k = _k.strip()
-                if _k in _vals and _k not in _skip_bare:
-                    _raw = int(_vals[_k], 16)
-                    if _raw >= 1 << 31:
-                        _raw -= 1 << 32
-                    _out.append(f"{_k}={_raw}")
-                    _n += 1
-                    continue
-            _out.append(_line)
-        _p.write_text("\n".join(_out) + "\n", encoding="utf-8")
-        changes.append(f"{_name}: night palette, {_n} keys")
 
 _draw = root / "TMessagesProj/src/main/res/drawable/nelligram_chat_fab.xml"
 _draw.parent.mkdir(parents=True, exist_ok=True)
@@ -2317,3 +2271,10 @@ patch(
     ],
 )
 changes.append("light mode restored: theme decides dark/light, compose button follows it")
+
+# 27. build 48: light mode was still dark because the branding pass copied the whole
+# night palette into ThemeColors.defaultColors and into day/arctic/bluebubbles, so the
+# day theme rendered night colours everywhere the day file did not override. The copy
+# is gone: day.attheme keeps the WhatsApp light palette, night.attheme keeps the dark
+# one, and defaultColors stays the stock light table.
+changes.append("light mode: night palette no longer forced into the day theme or default colours")
