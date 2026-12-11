@@ -2161,3 +2161,19 @@ patch(
     ],
 )
 changes.append("compose button on the fragment root above the footer, active pill 36x22dp")
+
+# 20. build 40: the footer background is the blurred capsule drawable, which insets
+# itself and leaves rounded ends, so the bar never reaches the screen edges and the
+# chat rows stay visible through it. Paint the bar flat and opaque instead.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java",
+    [
+        ("        tabsView.setBackground(tabsViewBackground);",
+         "        tabsView.setBackground(tabsViewBackground);\n"
+         "        // NelliGram: flat, opaque, full-width footer. The blurred capsule\n"
+         "        // drawable insets itself, so the bar stopped short of both edges and\n"
+         "        // the chat rows showed through it.\n"
+         "        tabsView.setBackgroundColor(getThemedColor(org.telegram.ui.ActionBar.Theme.key_actionBarDefault));"),
+    ],
+)
+changes.append("footer: flat opaque full-width bar instead of the inset blurred capsule")
