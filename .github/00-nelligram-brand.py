@@ -2247,3 +2247,60 @@ patch(
     ],
 )
 changes.append("active-tab pill centred on the icon so it tracks the tab animation")
+
+# 25. build 46: on scroll the search bar, the chips and the Archived row slide away
+# and a search icon appears in the action bar (stock searchItem, which the big
+# search field normally hides). Scrolling back up restores them.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("    private boolean isNelliChatList() {",
+         "    private float nelliHeaderHide;\n"
+         "    private int nelliBaseTopPadding = -1;\n"
+         "    private android.animation.ValueAnimator nelliHeaderAnimator;\n"
+         "\n"
+         "    private void nelliSetHeaderHide(float h) {\n"
+         "        if (h < 0f) h = 0f;\n"
+         "        if (h > 1f) h = 1f;\n"
+         "        if (Math.abs(h - nelliHeaderHide) < 0.005f) return;\n"
+         "        nelliHeaderHide = h;\n"
+         "        if (fragmentSearchField != null) {\n"
+         "            fragmentSearchField.setTranslationY(-h * dp(48));\n"
+         "            fragmentSearchField.setAlpha(1f - h);\n"
+         "        }\n"
+         "        if (nelliChips != null) {\n"
+         "            nelliChips.setTranslationY(-h * dp(NELLI_CHIPS_HEIGHT));\n"
+         "            nelliChips.setAlpha(1f - h);\n"
+         "        }\n"
+         "        if (searchItem != null && isNelliChatList()) {\n"
+         "            searchItem.setVisibility(h > 0.5f && !searchIsShowed ? View.VISIBLE : View.GONE);\n"
+         "        }\n"
+         "        if (viewPages != null) {\n"
+         "            for (int a = 0; a < viewPages.length; a++) {\n"
+         "                final DialogsRecyclerView lv = viewPages[a].listView;\n"
+         "                if (lv == null) continue;\n"
+         "                if (nelliBaseTopPadding <= 0) nelliBaseTopPadding = lv.topPadding;\n"
+         "                lv.topPadding = Math.max(0, (int) (nelliBaseTopPadding - h * dp(48 + NELLI_CHIPS_HEIGHT)));\n"
+         "                lv.setPadding(lv.getPaddingLeft(), lv.topPadding, lv.getPaddingRight(), lv.getPaddingBottom());\n"
+         "            }\n"
+         "        }\n"
+         "    }\n"
+         "\n"
+         "    private boolean isNelliChatList() {"),
+        ("                    checkListLoad(viewPage);\n"
+         "                    invalidateScrollY = true;",
+         "                    checkListLoad(viewPage);\n"
+         "                    invalidateScrollY = true;\n"
+         "                    if (isNelliChatList() && !searchIsShowed && dy != 0) {\n"
+         "                        final float nelliTarget = dy > 0 ? 1f : 0f;\n"
+         "                        if (Math.abs(nelliTarget - nelliHeaderHide) > 0.01f) {\n"
+         "                            if (nelliHeaderAnimator != null) nelliHeaderAnimator.cancel();\n"
+         "                            nelliHeaderAnimator = android.animation.ValueAnimator.ofFloat(nelliHeaderHide, nelliTarget);\n"
+         "                            nelliHeaderAnimator.setDuration(180);\n"
+         "                            nelliHeaderAnimator.addUpdateListener(animation -> nelliSetHeaderHide(((Float) animation.getAnimatedValue())));\n"
+         "                            nelliHeaderAnimator.start();\n"
+         "                        }\n"
+         "                    }"),
+    ],
+)
+changes.append("chat list: search bar, chips and header slide away on scroll, search icon returns them")
