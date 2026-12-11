@@ -1935,10 +1935,7 @@ patch(
          "            updateVisibleRows(mask);",
          "        } else if (id == NotificationCenter.updateInterfaces) {\n"
          "            Integer mask = (Integer) args[0];\n"
-         "            updateVisibleRows(mask);\n"
-         "            if (nelliChips != null) {\n"
-         "                refreshNelliChips();\n"
-         "            }"),
+         "            updateVisibleRows(mask);"),
         ("        } else if (id == NotificationCenter.dialogFiltersUpdated) {\n"
          "            updateFilterTabs(true, true);",
          "        } else if (id == NotificationCenter.dialogFiltersUpdated) {\n"
@@ -2150,7 +2147,7 @@ patch(
     "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
     [
         ("        contentView.addView(nelliFab, LayoutHelper.createFrame(56, 56, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, 16));",
-         "        ((android.view.ViewGroup) fragmentView).addView(nelliFab, LayoutHelper.createFrame(56, 56, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, DialogsActivity.MAIN_TABS_HEIGHT + 16));"),
+         "        ((android.view.ViewGroup) fragmentView).addView(nelliFab, LayoutHelper.createFrame(56, 56, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, DialogsActivity.MAIN_TABS_HEIGHT + AndroidUtilities.navigationBarHeight + 16));"),
     ],
 )
 patch(
@@ -2199,3 +2196,18 @@ patch(
     ],
 )
 changes.append("chat rows: swipe marks as read instead of archiving")
+
+# 22. build 43: the footer bar was painted flat, but the wrapper around it still
+# carried the blurred drawable, so the bar stayed translucent and rows showed
+# through it at the edges. Paint the wrapper flat too.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java",
+    [
+        ("        tabsViewWrapper.setClipToPadding(false);",
+         "        tabsViewWrapper.setClipToPadding(false);\n"
+         "        // NelliGram: the wrapper behind the tab bar must be opaque too, or\n"
+         "        // the chat rows show through the bar at its edges.\n"
+         "        tabsViewWrapper.setBackgroundColor(getThemedColor(org.telegram.ui.ActionBar.Theme.key_actionBarDefault));"),
+    ],
+)
+changes.append("footer wrapper painted opaque as well")
