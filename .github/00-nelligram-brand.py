@@ -2045,6 +2045,16 @@ patch(
          "            return true;\n"
          "        });\n"
          "        contentView.addView(nelliFab, LayoutHelper.createFrame(56, 56, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, 16));\n"),
+        ("        contentView.addView(nelliFab, LayoutHelper.createFrame(56, 56, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, 16));\n"
+         "\n"
+         "        floatingButton3.setOnClickListener(v -> {",
+         "        contentView.addView(nelliFab, LayoutHelper.createFrame(56, 56, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, 16));\n"
+         "\n"
+         "        // NelliGram: the stock compose button is still built because the\n"
+         "        // listeners below reference it, but it is never added to contentView,\n"
+         "        // so it cannot appear; the white square button above is the visible one.\n"
+         "        floatingButton3 = new FragmentFloatingButton(context, resourceProvider);\n"
+         "        floatingButton3.setOnClickListener(v -> {"),
         ("    public boolean canParentTabsSlide(MotionEvent ev, boolean forward) {\n        if (searchIsShowed",
          "    public boolean canParentTabsSlide(MotionEvent ev, boolean forward) {\n"
          "        if (isNelliChatList()) {\n"
