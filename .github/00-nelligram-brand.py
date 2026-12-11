@@ -468,8 +468,6 @@ changes.append("drawable: white square chat button icon")
 patch(
     "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java",
     [
-        ("    public static boolean isCurrentThemeDark() {\n        return currentTheme.isDark();",
-         "    public static boolean isCurrentThemeDark() {\n        return true;"),
     ],
 )
 
@@ -2304,3 +2302,18 @@ patch(
     ],
 )
 changes.append("chat list: search bar, chips and header slide away on scroll, search icon returns them")
+
+# 26. build 47: light mode was fake - isCurrentThemeDark() was forced true, so the
+# day theme still rendered dark. With the override gone the theme decides again, so
+# the compose button follows it: white square on dark, WhatsApp green on light.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("        nelliFabBg.setColor(0xffffffff);",
+         "        nelliFabBg.setColor(nelliDark() ? 0xffffffff : 0xff25d366);"),
+        ("        nelliFabIcon.setImageResource(R.drawable.nelligram_chat_fab);",
+         "        nelliFabIcon.setImageResource(R.drawable.nelligram_chat_fab);\n"
+         "        nelliFabIcon.setColorFilter(nelliDark() ? 0xff111b21 : 0xffffffff);"),
+    ],
+)
+changes.append("light mode restored: theme decides dark/light, compose button follows it")
