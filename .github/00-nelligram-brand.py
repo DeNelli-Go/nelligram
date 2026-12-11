@@ -2086,3 +2086,56 @@ patch(
     ],
 )
 changes.append("DialogsActivity: archived folder 1 loaded, so the Archived row exists")
+
+# 17. build 38: the chat-list chips were cosmetic. The filter only applied when
+# the page reported folder 0 and no community, so a chosen chip could highlight
+# while the list kept showing every dialog; and the chip was never reset, so a
+# filter picked once could stick. Apply the filter whenever the chips exist, and
+# always open on All. The active-tab pill is also narrowed to sit behind the icon.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("            if (folderId == 0 && nelliChips != null && (nelliFilter != 0 || nelliCustomFolder != 0)) {",
+         "            if (nelliChips != null && (nelliFilter != 0 || nelliCustomFolder != 0)) {"),
+        ("            contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 4, 0, 4, 0));\n"
+         "            initNelliChips(context);",
+         "            contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 4, 0, 4, 0));\n"
+         "            // NelliGram: the list always opens on All, never on a remembered chip\n"
+         "            nelliFilter = 0;\n"
+         "            nelliCustomFolder = 0;\n"
+         "            nelliInvalidateFiltered();\n"
+         "            initNelliChips(context);"),
+    ],
+)
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/Components/glass/GlassTabView.java",
+    [
+        ("            final float nelliPillW = Math.min(viewWidth, dpf2(56));\n"
+         "            final float nelliPillH = dpf2(30);",
+         "            final float nelliPillW = Math.min(viewWidth, dpf2(44));\n"
+         "            final float nelliPillH = dpf2(28);"),
+    ],
+)
+changes.append("chat list: chip filter always applied, list opens on All, active pill narrowed to 44x28dp")
+
+# 18. build 38: returning to the Chats tab rebuilt the page without reloading the
+# folders, so the list came back holding only the first cached rows (the service
+# bots). Reload both folders whenever the page is built, not only on first run.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("            dialogsLoaded[currentAccount] = true;\n"
+         "        }\n"
+         "    }",
+         "            dialogsLoaded[currentAccount] = true;\n"
+         "        } else {\n"
+         "            // NelliGram: a tab round trip rebuilt this page without reloading\n"
+         "            // the folders, and the list came back holding only the first\n"
+         "            // cached rows. Reload both folders on every build of the page.\n"
+         "            accountInstance.getMessagesController().loadDialogs(0, 0, 100, true);\n"
+         "            accountInstance.getMessagesController().loadDialogs(1, 0, 100, true);\n"
+         "        }\n"
+         "    }"),
+    ],
+)
+changes.append("DialogsActivity: folders reloaded on every page build, not only the first")
