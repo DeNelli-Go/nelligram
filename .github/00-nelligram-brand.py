@@ -2148,7 +2148,7 @@ patch(
     "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
     [
         ("        contentView.addView(nelliFab, LayoutHelper.createFrame(56, 56, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, 16));",
-         "        fragmentView.addView(nelliFab, LayoutHelper.createFrame(56, 56, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, DialogsActivity.MAIN_TABS_HEIGHT + 16));"),
+         "        ((android.view.ViewGroup) fragmentView).addView(nelliFab, LayoutHelper.createFrame(56, 56, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, DialogsActivity.MAIN_TABS_HEIGHT + 16));"),
     ],
 )
 patch(
