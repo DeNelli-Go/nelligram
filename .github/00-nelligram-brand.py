@@ -22,6 +22,12 @@ def patch(relpath, pairs):
     text = p.read_text(encoding="utf-8")
     for old, new in pairs:
         if old not in text:
+            # idempotent: the tree may already carry this patch (it is committed
+            # to the fork), in which case the replacement text is present and
+            # there is nothing left to do. Anything else is a real anchor break.
+            if new in text:
+                changes.append(f"{relpath}: already applied: {new.strip()[:58]}")
+                continue
             sys.exit(f"anchor not found in {relpath}: {old[:70]}")
         text = text.replace(old, new)
         changes.append(f"{relpath}: {old.strip()[:58]} -> {new.strip()[:58]}")
@@ -2001,36 +2007,36 @@ patch(
         ("        contentView.addView(floatingButtonStories, FragmentFloatingButton.createSubButtonLayoutParams());",
          "        // NelliGram: the stock story button is never added to the chat list"),
         ("        floatingButton3 = new FragmentFloatingButton(context, resourceProvider);\n        contentView.addView(floatingButton3, FragmentFloatingButton.createDefaultLayoutParams());",
-         "        final FrameLayout nelliFab = new FrameLayout(context);\n",
-         "        final GradientDrawable nelliFabBg = new GradientDrawable();\n",
-         "        nelliFabBg.setShape(GradientDrawable.RECTANGLE);\n",
-         "        nelliFabBg.setCornerRadius(dp(18));\n",
-         "        nelliFabBg.setColor(0xffffffff);\n",
-         "        nelliFab.setBackground(nelliFabBg);\n",
-         "        nelliFab.setElevation(dp(4));\n",
-         "        final ImageView nelliFabIcon = new ImageView(context);\n",
-         "        nelliFabIcon.setImageResource(R.drawable.nelligram_chat_fab);\n",
-         "        nelliFab.addView(nelliFabIcon, LayoutHelper.createFrame(26, 26, Gravity.CENTER));\n",
-         "        nelliFab.setContentDescription(\"New message\");\n",
-         "        nelliFab.setOnClickListener(v -> {\n",
-         "            if (initialDialogsType == DIALOGS_TYPE_WIDGET) {\n",
-         "                return;\n",
-         "            }\n",
-         "            if (MessagesController.getInstance(currentAccount).isFrozen()) {\n",
-         "                AccountFrozenAlert.show(currentAccount);\n",
-         "                return;\n",
-         "            }\n",
-         "            openWriteContacts();\n",
-         "        });\n",
-         "        nelliFab.setOnLongClickListener(v -> {\n",
-         "            final String nelliBot = org.telegram.messenger.BuildVars.NELLI_BOT_USERNAME;\n",
-         "            if (android.text.TextUtils.isEmpty(nelliBot)) {\n",
-         "                BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(R.raw.info, \"Nelli AI is not set up yet\").show();\n",
-         "            } else {\n",
-         "                getMessagesController().openByUserName(nelliBot, DialogsActivity.this, 0);\n",
-         "            }\n",
-         "            return true;\n",
-         "        });\n",
+         "        final FrameLayout nelliFab = new FrameLayout(context);\n"
+         "        final GradientDrawable nelliFabBg = new GradientDrawable();\n"
+         "        nelliFabBg.setShape(GradientDrawable.RECTANGLE);\n"
+         "        nelliFabBg.setCornerRadius(dp(18));\n"
+         "        nelliFabBg.setColor(0xffffffff);\n"
+         "        nelliFab.setBackground(nelliFabBg);\n"
+         "        nelliFab.setElevation(dp(4));\n"
+         "        final ImageView nelliFabIcon = new ImageView(context);\n"
+         "        nelliFabIcon.setImageResource(R.drawable.nelligram_chat_fab);\n"
+         "        nelliFab.addView(nelliFabIcon, LayoutHelper.createFrame(26, 26, Gravity.CENTER));\n"
+         "        nelliFab.setContentDescription(\"New message\");\n"
+         "        nelliFab.setOnClickListener(v -> {\n"
+         "            if (initialDialogsType == DIALOGS_TYPE_WIDGET) {\n"
+         "                return;\n"
+         "            }\n"
+         "            if (MessagesController.getInstance(currentAccount).isFrozen()) {\n"
+         "                AccountFrozenAlert.show(currentAccount);\n"
+         "                return;\n"
+         "            }\n"
+         "            openWriteContacts();\n"
+         "        });\n"
+         "        nelliFab.setOnLongClickListener(v -> {\n"
+         "            final String nelliBot = org.telegram.messenger.BuildVars.NELLI_BOT_USERNAME;\n"
+         "            if (android.text.TextUtils.isEmpty(nelliBot)) {\n"
+         "                BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(R.raw.info, \"Nelli AI is not set up yet\").show();\n"
+         "            } else {\n"
+         "                getMessagesController().openByUserName(nelliBot, DialogsActivity.this, 0);\n"
+         "            }\n"
+         "            return true;\n"
+         "        });\n"
          "        contentView.addView(nelliFab, LayoutHelper.createFrame(56, 56, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, 16));\n"),
         ("    public boolean canParentTabsSlide(MotionEvent ev, boolean forward) {\n        if (searchIsShowed",
          "    public boolean canParentTabsSlide(MotionEvent ev, boolean forward) {\n"
