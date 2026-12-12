@@ -2765,7 +2765,7 @@ changes.append("gradle: maven central mirror ahead of mavenCentral")
 patch(
     "TMessagesProj/src/main/java/org/telegram/ui/NewsActivity.java",
     [
-        ("    public View createView(Context context) {",
+        ("    @Override\n    public View createView(Context context) {",
          "    private LinearLayout nelliStatusBlock;\n"
          "\n"
          "    private void nelliBuildStatusBlock(Context context) {\n"
@@ -2831,7 +2831,7 @@ patch(
          "        }\n"
          "    }\n"
          "\n"
-         "    public View createView(Context context) {"),
+         "    @Override\n    public View createView(Context context) {"),
         ("        root.addView(pager, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));",
          "        root.addView(pager, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));\n"
          "        nelliBuildStatusBlock(context);\n"
@@ -2916,3 +2916,26 @@ patch(
     ],
 )
 changes.append("search filter tabs sized to fit the row")
+
+# 61. the Kotlin plugin BOM is resolved through the Gradle Plugin Portal, which also
+# rate-limits the runner; give plugin resolution the same mirror, portal last.
+patch(
+    "settings.gradle",
+    [
+        ("pluginManagement {\n"
+         "    // media3 (TMessagesProj_Modules/media, Telegram's fork) is an included build since 1.11.\n"
+         "    includeBuild('TMessagesProj_Modules/media/build-logic-settings')\n"
+         "}",
+         "pluginManagement {\n"
+         "    repositories {\n"
+         "        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }\n"
+         "        mavenCentral()\n"
+         "        google()\n"
+         "        gradlePluginPortal()\n"
+         "    }\n"
+         "    // media3 (TMessagesProj_Modules/media, Telegram's fork) is an included build since 1.11.\n"
+         "    includeBuild('TMessagesProj_Modules/media/build-logic-settings')\n"
+         "}"),
+    ],
+)
+changes.append("gradle: plugin resolution uses the maven central mirror first")
