@@ -2891,3 +2891,28 @@ patch(
     ],
 )
 changes.append("chips no longer rebuilt from the theme pass; long press only on the title text")
+
+# 60. search filter tabs: smaller labels and tighter gaps so the whole row fits instead
+# of the last tab hanging off the right edge
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/Adapters/FiltersView.java",
+    [
+        ("            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);",
+         "            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);"),
+        ("                outRect.left = AndroidUtilities.dp(8);",
+         "                outRect.left = AndroidUtilities.dp(6);"),
+        ("                    outRect.right = AndroidUtilities.dp(10);",
+         "                    outRect.right = AndroidUtilities.dp(8);"),
+        ("                    outRect.left = AndroidUtilities.dp(10);",
+         "                    outRect.left = AndroidUtilities.dp(8);"),
+    ],
+)
+
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("        filtersView.setPadding(0, dp(3), 0, dp(3));",
+         "        filtersView.setPadding(dp(6), dp(3), dp(6), dp(3));"),
+    ],
+)
+changes.append("search filter tabs sized to fit the row")
