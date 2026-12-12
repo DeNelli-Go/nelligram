@@ -2760,3 +2760,97 @@ patch(
     ],
 )
 changes.append("gradle: maven central mirror ahead of mavenCentral")
+
+# 57. Updates: a Status section above the channels feed
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/NewsActivity.java",
+    [
+        ("    public View createView(Context context) {",
+         "    private LinearLayout nelliStatusBlock;\n"
+         "\n"
+         "    private void nelliBuildStatusBlock(Context context) {\n"
+         "        nelliStatusBlock = new LinearLayout(context);\n"
+         "        nelliStatusBlock.setOrientation(LinearLayout.VERTICAL);\n"
+         "        nelliStatusBlock.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));\n"
+         "        final TextView statusLabel = new TextView(context);\n"
+         "        statusLabel.setText(\"Status\");\n"
+         "        statusLabel.setTextSize(13);\n"
+         "        statusLabel.setTypeface(org.telegram.messenger.AndroidUtilities.bold());\n"
+         "        statusLabel.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));\n"
+         "        statusLabel.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(6), AndroidUtilities.dp(16), AndroidUtilities.dp(2));\n"
+         "        nelliStatusBlock.addView(statusLabel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));\n"
+         "\n"
+         "        final LinearLayout statusRow = new LinearLayout(context);\n"
+         "        statusRow.setOrientation(LinearLayout.HORIZONTAL);\n"
+         "        statusRow.setGravity(Gravity.CENTER_VERTICAL);\n"
+         "        statusRow.setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16), 0);\n"
+         "        final FrameLayout badge = new FrameLayout(context);\n"
+         "        final android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();\n"
+         "        ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);\n"
+         "        ring.setColor(0xff25d366);\n"
+         "        badge.setBackground(ring);\n"
+         "        final ImageView plus = new ImageView(context);\n"
+         "        plus.setImageResource(R.drawable.msg_add);\n"
+         "        plus.setColorFilter(0xffffffff);\n"
+         "        badge.addView(plus, LayoutHelper.createFrame(18, 18, Gravity.CENTER));\n"
+         "        statusRow.addView(badge, LayoutHelper.createFrame(40, 40, Gravity.CENTER_VERTICAL));\n"
+         "        final LinearLayout texts = new LinearLayout(context);\n"
+         "        texts.setOrientation(LinearLayout.VERTICAL);\n"
+         "        final TextView title = new TextView(context);\n"
+         "        title.setText(\"My status\");\n"
+         "        title.setTextSize(16);\n"
+         "        title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));\n"
+         "        final TextView sub = new TextView(context);\n"
+         "        sub.setText(\"Tap to add status update\");\n"
+         "        sub.setTextSize(13);\n"
+         "        sub.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));\n"
+         "        texts.addView(title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));\n"
+         "        texts.addView(sub, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));\n"
+         "        statusRow.addView(texts, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 16, 0, 0, 0));\n"
+         "        statusRow.setContentDescription(\"My status\");\n"
+         "        statusRow.setOnClickListener(v -> nelliOpenStatus());\n"
+         "        nelliStatusBlock.addView(statusRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 56));\n"
+         "\n"
+         "        final TextView channelsLabel = new TextView(context);\n"
+         "        channelsLabel.setText(\"Channels\");\n"
+         "        channelsLabel.setTextSize(13);\n"
+         "        channelsLabel.setTypeface(org.telegram.messenger.AndroidUtilities.bold());\n"
+         "        channelsLabel.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));\n"
+         "        channelsLabel.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(4), AndroidUtilities.dp(16), AndroidUtilities.dp(6));\n"
+         "        nelliStatusBlock.addView(channelsLabel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));\n"
+         "    }\n"
+         "\n"
+         "    private void nelliOpenStatus() {\n"
+         "        if (getParentActivity() == null) {\n"
+         "            return;\n"
+         "        }\n"
+         "        try {\n"
+         "            org.telegram.ui.Stories.recorder.StoryRecorder.getInstance(getParentActivity(), currentAccount).open(null);\n"
+         "        } catch (Exception e) {\n"
+         "            org.telegram.messenger.FileLog.e(e);\n"
+         "        }\n"
+         "    }\n"
+         "\n"
+         "    public View createView(Context context) {"),
+        ("        root.addView(pager, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));",
+         "        root.addView(pager, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));\n"
+         "        nelliBuildStatusBlock(context);\n"
+         "        root.addView(nelliStatusBlock, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 104, Gravity.TOP));"),
+        ("    private void updateListPaddings() {\n        int top = getHeaderHeight();",
+         "    private void updateListPaddings() {\n"
+         "        if (nelliStatusBlock != null) {\n"
+         "            nelliStatusBlock.setTranslationY(getSearchFieldTop() + dp(DialogsActivity.SEARCH_FIELD_HEIGHT));\n"
+         "            final int wanted = !searching && !searchResultsVisible ? View.VISIBLE : View.GONE;\n"
+         "            if (nelliStatusBlock.getVisibility() != wanted) {\n"
+         "                nelliStatusBlock.setVisibility(wanted);\n"
+         "            }\n"
+         "        }\n"
+         "        int top = getHeaderHeight();"),
+        ("            int listTop = (i == SEARCH ? getSearchFieldOpenTop() : getSearchFieldTop()) + dp(DialogsActivity.SEARCH_FIELD_HEIGHT);",
+         "            int listTop = (i == SEARCH ? getSearchFieldOpenTop() : getSearchFieldTop()) + dp(DialogsActivity.SEARCH_FIELD_HEIGHT);\n"
+         "            if (i != SEARCH && nelliStatusBlock != null && nelliStatusBlock.getVisibility() == View.VISIBLE) {\n"
+         "                listTop += dp(104);\n"
+         "            }"),
+    ],
+)
+changes.append("updates tab: Status section above the channels feed")
