@@ -2854,3 +2854,40 @@ patch(
     ],
 )
 changes.append("updates tab: Status section above the channels feed")
+
+# 59. stop rebuilding the chip row from the theme pass (it re-entered layout and froze
+# the list), and keep the hidden-chat long press on the title text only
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("        if (nelliChips != null) {\n"
+         "            nelliChips.setBackgroundColor(headerColor);\n"
+         "            refreshNelliChips();\n"
+         "            nelliChips.bringToFront();\n"
+         "        }\n"
+         "        if (fragmentSearchField != null) {\n"
+         "            fragmentSearchField.bringToFront();\n"
+         "        }",
+         "        if (nelliChips != null) {\n"
+         "            nelliChips.setBackgroundColor(headerColor);\n"
+         "        }"),
+        ("            contentView.addView(nelliChips, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, NELLI_CHIPS_HEIGHT, Gravity.TOP));",
+         "            contentView.addView(nelliChips, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, NELLI_CHIPS_HEIGHT, Gravity.TOP));\n"
+         "            if (fragmentSearchField != null) {\n"
+         "                fragmentSearchField.bringToFront();\n"
+         "            }\n"
+         "            nelliChips.bringToFront();"),
+        ("        actionBar.setOnLongClickListener(toggle);\n"
+         "        actionBar.setLongClickable(true);\n"
+         "        final SimpleTextView titleOne = actionBar.getTitleTextView();",
+         "        final SimpleTextView titleOne = actionBar.getTitleTextView();"),
+        ("        final FrameLayout titles = actionBar.getTitlesContainer();\n"
+         "        if (titles != null) {\n"
+         "            titles.setOnLongClickListener(toggle);\n"
+         "            titles.setLongClickable(true);\n"
+         "        }\n"
+         "    }",
+         "    }"),
+    ],
+)
+changes.append("chips no longer rebuilt from the theme pass; long press only on the title text")
