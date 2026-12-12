@@ -2986,3 +2986,22 @@ patch(
     ],
 )
 changes.append("chips pinned under the search bar; stories moved out of the chat list")
+
+# 63. Updates: real story circles (Telegram's own stories cell, so the story viewer,
+# seen state and the add-story flow all behave as they do everywhere else)
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/NewsActivity.java",
+    [
+        ("    private LinearLayout nelliStatusBlock;",
+         "    private LinearLayout nelliStatusBlock;\n"
+         "    private org.telegram.ui.Stories.DialogStoriesCell nelliStoriesCell;"),
+        ("        nelliStatusBlock.addView(statusRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 56));",
+         "        nelliStoriesCell = new org.telegram.ui.Stories.DialogStoriesCell(context, this, currentAccount, org.telegram.ui.Stories.DialogStoriesCell.TYPE_DIALOGS);\n"
+         "        nelliStatusBlock.addView(nelliStoriesCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, org.telegram.ui.Stories.DialogStoriesCell.HEIGHT_IN_DP));"),
+        ("        root.addView(nelliStatusBlock, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 104, Gravity.TOP));",
+         "        root.addView(nelliStatusBlock, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 128, Gravity.TOP));"),
+        ("                listTop += dp(104);",
+         "                listTop += dp(128);"),
+    ],
+)
+changes.append("updates tab: story circles row above the channels")
