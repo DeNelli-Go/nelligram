@@ -2548,7 +2548,7 @@ patch(
          "            chip.setBackground(shape);\n"
          "        }\n"
          "    }",
-         "            chip.setStroke(Math.max(1, dp(1)), selected ? (dark ? 0xff3a3e40 : 0xffb7dfae) : (dark ? 0xff2a3034 : 0xffdde1e3));\n"
+         "            shape.setStroke(Math.max(1, dp(1)), selected ? (dark ? 0xff3a3e40 : 0xffb7dfae) : (dark ? 0xff2a3034 : 0xffdde1e3));\n"
          "            chip.setBackground(shape);\n"
          "        }\n"
          "        nelliRefreshCustomChips();\n"
