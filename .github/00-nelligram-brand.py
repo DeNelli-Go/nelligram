@@ -2358,7 +2358,7 @@ patch(
          "        nelliHidden = hidden;\n"
          "        nelliShowHidden = false;\n"
          "        selectedDialogs.clear();\n"
-         "        if (actionMode != null) actionMode.finish();\n"
+         "        hideActionMode(true);\n"
          "        nelliInvalidateFiltered();\n"
          "        if (viewPages != null) {\n"
          "            for (int a = 0; a < viewPages.length; a++) {\n"
@@ -2394,3 +2394,48 @@ patch(
     ],
 )
 changes.append("hidden chats: hide from the selection menu, reveal by long-pressing the title")
+
+# 51. new chats join the selected hand-picked folder
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("    private int nelliFilter;",
+         "    public static int nelliActiveFolder;\n"
+         "    private int nelliFilter;"),
+        ("    private void nelliFilterChanged() {\n        nelliInvalidateFiltered();",
+         "    private void nelliFilterChanged() {\n"
+         "        nelliActiveFolder = nelliFilter == 4 ? nelliCustomFolder : 0;\n"
+         "        nelliInvalidateFiltered();"),
+        ("    private boolean isNelliChatList() {",
+         "    public static void nelliAddChatToFolder(BaseFragment fragment, int account, long dialogId, int folderId) {\n"
+         "        if (fragment == null || folderId == 0) return;\n"
+         "        final MessagesController controller = MessagesController.getInstance(account);\n"
+         "        MessagesController.DialogFilter target = null;\n"
+         "        for (int a = 0; a < controller.getDialogFilters().size(); a++) {\n"
+         "            MessagesController.DialogFilter filter = controller.getDialogFilters().get(a);\n"
+         "            if (filter.id == folderId) { target = filter; break; }\n"
+         "        }\n"
+         "        if (target == null || target.locked) return;\n"
+         "        if (target.includesDialog(AccountInstance.getInstance(account), dialogId)) return;\n"
+         "        target.neverShow.remove(Long.valueOf(dialogId));\n"
+         "        if (!target.alwaysShow.contains(dialogId)) target.alwaysShow.add(dialogId);\n"
+         "        FilterCreateActivity.saveFilterToServer(target, target.flags, target.name, target.entities, target.title_noanimate, target.color, target.alwaysShow, target.neverShow, target.pinnedDialogs, false, false, true, true, false, fragment, null);\n"
+         "    }\n"
+         "\n"
+         "    private boolean isNelliChatList() {"),
+    ],
+)
+
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java",
+    [
+        ("    @Override\n    public void onResume() {\n        super.onResume();\n        checkShowBlur(false);",
+         "    @Override\n    public void onResume() {\n        super.onResume();\n"
+         "        // NelliGram: a chat started while a hand-picked folder chip is selected joins that folder\n"
+         "        if (dialog_id != 0 && DialogsActivity.nelliActiveFolder != 0 && getMessagesController().getDialog(dialog_id) == null) {\n"
+         "            DialogsActivity.nelliAddChatToFolder(this, currentAccount, dialog_id, DialogsActivity.nelliActiveFolder);\n"
+         "        }\n"
+         "        checkShowBlur(false);"),
+    ],
+)
+changes.append("new chats join the selected hand-picked folder")
