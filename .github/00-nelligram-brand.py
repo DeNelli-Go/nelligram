@@ -1601,7 +1601,7 @@ NELLI_METHODS = (
     "        final LinearLayout row = new LinearLayout(context);\n"
     "        row.setOrientation(LinearLayout.HORIZONTAL);\n"
     "        row.setGravity(Gravity.CENTER_VERTICAL);\n"
-    "        row.setPadding(dp(12), 0, dp(12), 0);\n"
+    "        row.setPadding(dp(10), 0, dp(10), 0);\n"
     "        nelliChips.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));\n"
     "        for (int i = 0; i < 5; i++) {\n"
     "            final int index = i;\n"
@@ -1610,10 +1610,10 @@ NELLI_METHODS = (
     "            chip.setGravity(Gravity.CENTER);\n"
     "            chip.setIncludeFontPadding(false);\n"
     "            chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, i == 4 ? 20 : 13);\n"
-    "            chip.setPadding(dp(i == 4 ? 8 : 11), 0, dp(i == 4 ? 8 : 11), 0);\n"
+    "            chip.setPadding(dp(i == 4 ? 8 : 9), 0, dp(i == 4 ? 8 : 9), 0);\n"
     "            chip.setMinimumHeight(dp(30));\n"
     "            final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30));\n"
-    "            lp.setMarginEnd(dp(6));\n"
+    "            lp.setMarginEnd(dp(4));\n"
     "            row.addView(chip, lp);\n"
     "            chip.setOnClickListener(v -> {\n"
     "                if (index == 4) {\n"
@@ -2579,7 +2579,7 @@ patch(
          "            chip.setGravity(Gravity.CENTER);\n"
          "            chip.setIncludeFontPadding(false);\n"
          "            chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);\n"
-         "            chip.setPadding(dp(11), 0, dp(11), 0);\n"
+         "            chip.setPadding(dp(9), 0, dp(9), 0);\n"
          "            chip.setMinimumHeight(dp(30));\n"
          "            chip.setText(folder.name);\n"
          "            chip.setContentDescription(folder.name);\n"
@@ -2595,7 +2595,7 @@ patch(
          "                nelliFilterChanged();\n"
          "            });\n"
          "            final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30));\n"
-         "            lp.setMarginEnd(dp(6));\n"
+         "            lp.setMarginEnd(dp(4));\n"
          "            nelliChipRow.addView(chip, insertAt++, lp);\n"
          "            nelliCustomChips.add(chip);\n"
          "        }\n"
@@ -2608,3 +2608,127 @@ patch(
     ],
 )
 changes.append("custom folders as chips; chip row refreshes on resume")
+
+# 55. the hidden-chat reveal lives on the NelliGram header title (long-press), not on a tab label
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("        nelliTitle.setOnLongClickListener(v -> {\n"
+         "            nelliShowHidden = !nelliShowHidden;\n"
+         "            nelliInvalidateFiltered();\n"
+         "            if (viewPages != null) {\n"
+         "                for (int a = 0; a < viewPages.length; a++) {\n"
+         "                    if (viewPages[a] != null && viewPages[a].dialogsAdapter != null) viewPages[a].dialogsAdapter.notifyDataSetChanged();\n"
+         "                }\n"
+         "            }\n"
+         "            updateVisibleRows(0);\n"
+         "            BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(R.raw.info, nelliShowHidden ? \"Hidden chats shown\" : \"Hidden chats hidden\").show();\n"
+         "            return true;\n"
+         "        });\n"
+         "        }\n"
+         "    }",
+         "        }\n"
+         "        nelliAttachHiddenToggle();\n"
+         "    }\n"
+         "\n"
+         "    private void nelliToggleHidden() {\n"
+         "        nelliShowHidden = !nelliShowHidden;\n"
+         "        nelliInvalidateFiltered();\n"
+         "        if (viewPages != null) {\n"
+         "            for (int a = 0; a < viewPages.length; a++) {\n"
+         "                if (viewPages[a] != null && viewPages[a].dialogsAdapter != null) {\n"
+         "                    viewPages[a].dialogsAdapter.notifyDataSetChanged();\n"
+         "                }\n"
+         "            }\n"
+         "        }\n"
+         "        updateVisibleRows(0);\n"
+         "        BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(R.raw.info, nelliShowHidden ? \"Hidden chats shown\" : \"Hidden chats hidden\").show();\n"
+         "    }\n"
+         "\n"
+         "    private void nelliAttachHiddenToggle() {\n"
+         "        if (actionBar == null) {\n"
+         "            return;\n"
+         "        }\n"
+         "        final View.OnLongClickListener toggle = v -> {\n"
+         "            nelliToggleHidden();\n"
+         "            return true;\n"
+         "        };\n"
+         "        actionBar.setOnLongClickListener(toggle);\n"
+         "        actionBar.setLongClickable(true);\n"
+         "        final SimpleTextView titleOne = actionBar.getTitleTextView();\n"
+         "        if (titleOne != null) {\n"
+         "            titleOne.setOnLongClickListener(toggle);\n"
+         "            titleOne.setLongClickable(true);\n"
+         "        }\n"
+         "        final SimpleTextView titleTwo = actionBar.getTitleTextView2();\n"
+         "        if (titleTwo != null) {\n"
+         "            titleTwo.setOnLongClickListener(toggle);\n"
+         "            titleTwo.setLongClickable(true);\n"
+         "        }\n"
+         "        final FrameLayout titles = actionBar.getTitlesContainer();\n"
+         "        if (titles != null) {\n"
+         "            titles.setOnLongClickListener(toggle);\n"
+         "            titles.setLongClickable(true);\n"
+         "        }\n"
+         "    }"),
+    ],
+)
+changes.append("hidden chats: long-press the NelliGram header title to reveal")
+
+# 56. solid Nelli AI sheet, header stays above the list, FABs clear of the footer
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("        final BottomSheet.Builder builder = new BottomSheet.Builder(getParentActivity(), false, getResourceProvider());\n"
+         "        builder.setCustomView(layout);\n"
+         "        holder[0] = builder.create();\n"
+         "        showDialog(holder[0]);",
+         "        layout.setBackgroundColor(getThemedColor(Theme.key_dialogBackground));\n"
+         "        final android.widget.ScrollView nelliAiScroller = new android.widget.ScrollView(getContext());\n"
+         "        nelliAiScroller.setFillViewport(true);\n"
+         "        nelliAiScroller.addView(layout, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));\n"
+         "        final BottomSheet.Builder builder = new BottomSheet.Builder(getParentActivity(), false, getResourceProvider());\n"
+         "        builder.setCustomView(nelliAiScroller);\n"
+         "        builder.setApplyBottomPadding(true);\n"
+         "        holder[0] = builder.create();\n"
+         "        holder[0].setBackgroundColorKey(Theme.key_dialogBackground);\n"
+         "        showDialog(holder[0]);"),
+        ("    private float nelliHeaderHide;",
+         "    private float nelliHeaderHide;\n"
+         "    private float nelliChipsBaseY;"),
+        ("        if (nelliChips != null) {\n"
+         "            nelliChips.setTranslationY(-h * dp(NELLI_CHIPS_HEIGHT));\n"
+         "            nelliChips.setAlpha(1f - h);\n"
+         "        }",
+         "        if (nelliChips != null) {\n"
+         "            nelliChips.setTranslationY(nelliChipsBaseY - h * dp(NELLI_CHIPS_HEIGHT));\n"
+         "            nelliChips.setAlpha(1f - h);\n"
+         "        }"),
+        ("        if (nelliChips != null && nelliChips.getVisibility() == View.VISIBLE) {\n"
+         "            nelliChips.setTranslationY(totalOffset - searchOffset);\n"
+         "            totalOffset += dp(NELLI_CHIPS_HEIGHT) * nelliChips.getAlpha();\n"
+         "        }",
+         "        if (nelliChips != null && nelliChips.getVisibility() == View.VISIBLE) {\n"
+         "            nelliChipsBaseY = totalOffset - searchOffset;\n"
+         "            nelliChips.setTranslationY(nelliChipsBaseY - nelliHeaderHide * dp(NELLI_CHIPS_HEIGHT));\n"
+         "            totalOffset += dp(NELLI_CHIPS_HEIGHT) * nelliChips.getAlpha();\n"
+         "        }"),
+        ("        if (nelliChips != null) {\n"
+         "            nelliChips.setBackgroundColor(headerColor);\n"
+         "            refreshNelliChips();\n"
+         "        }",
+         "        if (nelliChips != null) {\n"
+         "            nelliChips.setBackgroundColor(headerColor);\n"
+         "            refreshNelliChips();\n"
+         "            nelliChips.bringToFront();\n"
+         "        }\n"
+         "        if (fragmentSearchField != null) {\n"
+         "            fragmentSearchField.bringToFront();\n"
+         "        }"),
+        ("        ((android.view.ViewGroup) fragmentView).addView(nelliFab, LayoutHelper.createFrame(56, 56, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, DialogsActivity.MAIN_TABS_HEIGHT + AndroidUtilities.navigationBarHeight + 16));",
+         "        ((android.view.ViewGroup) fragmentView).addView(nelliFab, LayoutHelper.createFrame(56, 56, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, DialogsActivity.MAIN_TABS_HEIGHT + AndroidUtilities.navigationBarHeight + 36));"),
+        ("        ((android.view.ViewGroup) fragmentView).addView(nelliAiFab, LayoutHelper.createFrame(48, 48, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 20, DialogsActivity.MAIN_TABS_HEIGHT + AndroidUtilities.navigationBarHeight + 84));",
+         "        ((android.view.ViewGroup) fragmentView).addView(nelliAiFab, LayoutHelper.createFrame(48, 48, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 20, DialogsActivity.MAIN_TABS_HEIGHT + AndroidUtilities.navigationBarHeight + 104));"),
+    ],
+)
+changes.append("solid AI sheet, header above list, FAB margins")
