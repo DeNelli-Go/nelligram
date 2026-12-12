@@ -2124,7 +2124,7 @@ patch(
          "        // NelliGram: flat, opaque, full-width footer. The blurred capsule\n"
          "        // drawable insets itself, so the bar stopped short of both edges and\n"
          "        // the chat rows showed through it.\n"
-         "        tabsView.setBackgroundColor(getThemedColor(org.telegram.ui.ActionBar.Theme.key_actionBarDefault));"),
+         "        ThemeBind.backgroundColor(tabsView, org.telegram.ui.ActionBar.Theme.key_windowBackgroundWhite, resourceProvider);"),
     ],
 )
 changes.append("footer: flat opaque full-width bar instead of the inset blurred capsule")
@@ -2159,7 +2159,7 @@ patch(
          "        tabsViewWrapper.setClipToPadding(false);\n"
          "        // NelliGram: the wrapper behind the tab bar must be opaque too, or\n"
          "        // the chat rows show through the bar at its edges.\n"
-         "        tabsViewWrapper.setBackgroundColor(getThemedColor(org.telegram.ui.ActionBar.Theme.key_actionBarDefault));"),
+         "        ThemeBind.backgroundColor(tabsViewWrapper, org.telegram.ui.ActionBar.Theme.key_windowBackgroundWhite, resourceProvider);"),
     ],
 )
 changes.append("footer wrapper painted opaque as well")
@@ -2532,3 +2532,79 @@ patch(
     ],
 )
 changes.append("Nelli AI button opens a sheet of preset prompts")
+
+# 54. custom folders appear as chips in the row, and the row refreshes when a folder is created
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("    private final TextView[] nelliChipButtons = new TextView[5];",
+         "    private final TextView[] nelliChipButtons = new TextView[5];\n"
+         "    private final ArrayList<TextView> nelliCustomChips = new ArrayList<>();\n"
+         "    private LinearLayout nelliChipRow;"),
+        ("        nelliChips.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));",
+         "        nelliChips.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));\n"
+         "        nelliChipRow = row;"),
+        ("            shape.setStroke(Math.max(1, dp(1)), selected ? (dark ? 0xff3a3e40 : 0xffb7dfae) : (dark ? 0xff2a3034 : 0xffdde1e3));\n"
+         "            chip.setBackground(shape);\n"
+         "        }\n"
+         "    }",
+         "            chip.setStroke(Math.max(1, dp(1)), selected ? (dark ? 0xff3a3e40 : 0xffb7dfae) : (dark ? 0xff2a3034 : 0xffdde1e3));\n"
+         "            chip.setBackground(shape);\n"
+         "        }\n"
+         "        nelliRefreshCustomChips();\n"
+         "    }\n"
+         "\n"
+         "    private void nelliRefreshCustomChips() {\n"
+         "        if (nelliChipRow == null || nelliChipButtons[4] == null) {\n"
+         "            return;\n"
+         "        }\n"
+         "        for (int a = 0; a < nelliCustomChips.size(); a++) {\n"
+         "            nelliChipRow.removeView(nelliCustomChips.get(a));\n"
+         "        }\n"
+         "        nelliCustomChips.clear();\n"
+         "        final Context chipContext = nelliChipRow.getContext();\n"
+         "        final boolean dark = nelliDark();\n"
+         "        int insertAt = nelliChipRow.indexOfChild(nelliChipButtons[4]);\n"
+         "        if (insertAt < 0) {\n"
+         "            insertAt = nelliChipRow.getChildCount();\n"
+         "        }\n"
+         "        for (MessagesController.DialogFilter filter : getMessagesController().getDialogFilters()) {\n"
+         "            if (filter.isDefault() || filter.locked) {\n"
+         "                continue;\n"
+         "            }\n"
+         "            final MessagesController.DialogFilter folder = filter;\n"
+         "            final boolean selected = nelliCustomFolder == folder.id;\n"
+         "            final TextView chip = new TextView(chipContext);\n"
+         "            chip.setSingleLine(true);\n"
+         "            chip.setGravity(Gravity.CENTER);\n"
+         "            chip.setIncludeFontPadding(false);\n"
+         "            chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);\n"
+         "            chip.setPadding(dp(11), 0, dp(11), 0);\n"
+         "            chip.setMinimumHeight(dp(30));\n"
+         "            chip.setText(folder.name);\n"
+         "            chip.setContentDescription(folder.name);\n"
+         "            chip.setTextColor(selected ? (dark ? 0xffffffff : 0xff0b141a) : (dark ? 0xff929ba3 : 0xff54656f));\n"
+         "            final GradientDrawable shape = new GradientDrawable();\n"
+         "            shape.setCornerRadius(dp(15));\n"
+         "            shape.setColor(selected ? (dark ? 0xff242625 : 0xffd9fdd3) : 0x00000000);\n"
+         "            shape.setStroke(Math.max(1, dp(1)), selected ? (dark ? 0xff3a3e40 : 0xffb7dfae) : (dark ? 0xff2a3034 : 0xffdde1e3));\n"
+         "            chip.setBackground(shape);\n"
+         "            chip.setOnClickListener(v -> {\n"
+         "                nelliFilter = 4;\n"
+         "                nelliCustomFolder = folder.id;\n"
+         "                nelliFilterChanged();\n"
+         "            });\n"
+         "            final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30));\n"
+         "            lp.setMarginEnd(dp(6));\n"
+         "            nelliChipRow.addView(chip, insertAt++, lp);\n"
+         "            nelliCustomChips.add(chip);\n"
+         "        }\n"
+         "    }"),
+        ("    public void onResume() {\n        super.onResume();\n        listViewTick();",
+         "    public void onResume() {\n"
+         "        super.onResume();\n"
+         "        refreshNelliChips();\n"
+         "        listViewTick();"),
+    ],
+)
+changes.append("custom folders as chips; chip row refreshes on resume")
