@@ -2732,3 +2732,31 @@ patch(
     ],
 )
 changes.append("solid AI sheet, header above list, FAB margins")
+
+# 58. Maven Central rate-limits the runner (HTTP 429 on kotlin-gradle-plugins-bom); use
+# Google's Maven Central mirror ahead of it, in both the buildscript and the project repositories.
+patch(
+    "build.gradle",
+    [
+        ("    repositories {\n        mavenCentral()\n        google()",
+         "    repositories {\n"
+         "        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }\n"
+         "        mavenCentral()\n"
+         "        google()"),
+    ],
+)
+
+patch(
+    "settings.gradle",
+    [
+        ("dependencyResolutionManagement {\n    repositories {\n        google()\n        mavenCentral()\n    }\n}",
+         "dependencyResolutionManagement {\n"
+         "    repositories {\n"
+         "        google()\n"
+         "        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }\n"
+         "        mavenCentral()\n"
+         "    }\n"
+         "}"),
+    ],
+)
+changes.append("gradle: maven central mirror ahead of mavenCentral")
