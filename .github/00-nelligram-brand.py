@@ -2939,3 +2939,50 @@ patch(
     ],
 )
 changes.append("gradle: plugin resolution uses the maven central mirror first")
+
+# 62. chips pinned under the search bar; stories leave the chat list
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("        if (nelliChips != null && nelliChips.getVisibility() == View.VISIBLE) {\n"
+         "            nelliChipsBaseY = totalOffset - searchOffset;\n"
+         "            nelliChips.setTranslationY(nelliChipsBaseY - nelliHeaderHide * dp(NELLI_CHIPS_HEIGHT));\n"
+         "            totalOffset += dp(NELLI_CHIPS_HEIGHT) * nelliChips.getAlpha();\n"
+         "        }",
+         "        if (nelliChips != null && nelliChips.getVisibility() == View.VISIBLE) {\n"
+         "            nelliChipsBaseY = (fragmentSearchField != null ? fragmentSearchField.getTranslationY() : 0f) + dp(SEARCH_FIELD_HEIGHT);\n"
+         "            nelliChips.setTranslationY(nelliChipsBaseY);\n"
+         "            totalOffset += dp(NELLI_CHIPS_HEIGHT) * nelliChips.getAlpha();\n"
+         "        }"),
+        ("        if (nelliChips != null) {\n"
+         "            nelliChips.setTranslationY(nelliChipsBaseY - h * dp(NELLI_CHIPS_HEIGHT));\n"
+         "            nelliChips.setAlpha(1f - h);\n"
+         "        }",
+         "        if (nelliChips != null) {\n"
+         "            nelliChips.setAlpha(1f - h);\n"
+         "            if (viewPages != null) {\n"
+         "                for (int a = 0; a < viewPages.length; a++) {\n"
+         "                    if (viewPages[a] != null && viewPages[a].listView != null) {\n"
+         "                        viewPages[a].listView.requestLayout();\n"
+         "                    }\n"
+         "                }\n"
+         "            }\n"
+         "        }"),
+        ("        dialogStoriesCellVisible = onlySelfStories || newVisibility;",
+         "        // NelliGram: stories belong to the Updates tab, not above the chat list\n"
+         "        if (isNelliChatList()) {\n"
+         "            newVisibility = false;\n"
+         "            onlySelfStories = false;\n"
+         "        }\n"
+         "        dialogStoriesCellVisible = onlySelfStories || newVisibility;"),
+    ],
+)
+
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/NewsActivity.java",
+    [
+        ("            final int wanted = !searching && !searchResultsVisible ? View.VISIBLE : View.GONE;",
+         "            final int wanted = !searching ? View.VISIBLE : View.GONE;"),
+    ],
+)
+changes.append("chips pinned under the search bar; stories moved out of the chat list")
