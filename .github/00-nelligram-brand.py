@@ -3005,3 +3005,32 @@ patch(
     ],
 )
 changes.append("updates tab: story circles row above the channels")
+
+# 64. keep the chat list's stories cell hidden without touching the effectively-final
+# locals the animator captures
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("        // NelliGram: stories belong to the Updates tab, not above the chat list\n"
+         "        if (isNelliChatList()) {\n"
+         "            newVisibility = false;\n"
+         "            onlySelfStories = false;\n"
+         "        }\n"
+         "        dialogStoriesCellVisible = onlySelfStories || newVisibility;",
+         "        dialogStoriesCellVisible = onlySelfStories || newVisibility;"),
+        ("    public void updateStoriesVisibility(boolean animated) {\n"
+         "        if (dialogStoriesCell == null",
+         "    public void updateStoriesVisibility(boolean animated) {\n"
+         "        // NelliGram: stories belong to the Updates tab, not above the chat list\n"
+         "        if (isNelliChatList()) {\n"
+         "            dialogStoriesCellVisible = false;\n"
+         "            hasStories = false;\n"
+         "            if (dialogStoriesCell != null) {\n"
+         "                dialogStoriesCell.setVisibility(View.GONE);\n"
+         "            }\n"
+         "            return;\n"
+         "        }\n"
+         "        if (dialogStoriesCell == null"),
+    ],
+)
+changes.append("chat list stories cell hidden without breaking the animator captures")
