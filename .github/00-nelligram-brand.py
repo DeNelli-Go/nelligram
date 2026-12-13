@@ -3034,3 +3034,35 @@ patch(
     ],
 )
 changes.append("chat list stories cell hidden without breaking the animator captures")
+
+# 66. the Updates tab's Status block never reached the screen: it was pinned to a
+#     fixed 128dp frame that is shorter than its own children, sat under the
+#     pager in z-order, and its stories cell was never given a collapse progress
+#     or an update pass, so it measured and drew nothing.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/NewsActivity.java",
+    [
+        # the block is as tall as its contents, not a fixed 128dp that clips them
+        ('        nelliBuildStatusBlock(context);\n'
+         '        root.addView(nelliStatusBlock, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 128, Gravity.TOP));',
+         '        nelliBuildStatusBlock(context);\n'
+         '        root.addView(nelliStatusBlock, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));\n'
+         '        // NelliGram: keep the status block above the feed pager and the header glass\n'
+         '        nelliStatusBlock.setElevation(AndroidUtilities.dp(6));\n'
+         '        nelliStatusBlock.bringToFront();'),
+        # the feeds start below the block's real height
+        ('            if (i != SEARCH && nelliStatusBlock != null && nelliStatusBlock.getVisibility() == View.VISIBLE) {\n'
+         '                listTop += dp(128);\n'
+         '            }',
+         '            if (i != SEARCH && nelliStatusBlock != null && nelliStatusBlock.getVisibility() == View.VISIBLE) {\n'
+         '                listTop += Math.max(dp(128), nelliStatusBlock.getMeasuredHeight());\n'
+         '            }'),
+        # give the stories cell a laid-out state and one update pass
+        ('        nelliStoriesCell = new org.telegram.ui.Stories.DialogStoriesCell(context, this, currentAccount, org.telegram.ui.Stories.DialogStoriesCell.TYPE_DIALOGS);\n'
+         '        nelliStatusBlock.addView(nelliStoriesCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, org.telegram.ui.Stories.DialogStoriesCell.HEIGHT_IN_DP));',
+         '        nelliStoriesCell = new org.telegram.ui.Stories.DialogStoriesCell(context, this, currentAccount, org.telegram.ui.Stories.DialogStoriesCell.TYPE_DIALOGS);\n'
+         '        nelliStatusBlock.addView(nelliStoriesCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, org.telegram.ui.Stories.DialogStoriesCell.HEIGHT_IN_DP));\n'
+         '        nelliStoriesCell.setProgressToCollapse(0f, false);'),
+    ],
+)
+changes.append("Updates tab: status block sized to its contents, raised above the pager, stories cell given progress and an update pass")
