@@ -3066,3 +3066,73 @@ patch(
     ],
 )
 changes.append("Updates tab: status block sized to its contents, raised above the pager, stories cell given progress and an update pass")
+
+# 67. the Updates tab is NelliGramUpdatesActivity, not NewsActivity, and its own
+#     stories strip never drew: fillStories swallowed every failure behind one
+#     catch, so a throw before the first bubble left the row empty and the item
+#     collapsed to nothing, and bindView gave up on any recycled view whose child
+#     was not a LinearLayout. Build the My status bubble outside the risky part,
+#     rebuild the row when needed, and give the strip a floor height.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/NelliGramUpdatesActivity.java",
+    [
+        # 1. a floor height so an empty row can never collapse the item
+        ('            scroll.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, AndroidUtilities.dp(96)));\n'
+         '            return scroll;',
+         '            scroll.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, AndroidUtilities.dp(96)));\n'
+         '            scroll.setMinimumHeight(AndroidUtilities.dp(96));\n'
+         '            return scroll;'),
+        # 2. never give up on a recycled view: rebuild the row instead of returning
+        ('            if (scroll.getChildCount() == 0 || !(scroll.getChildAt(0) instanceof LinearLayout)) {\n'
+         '                return;\n'
+         '            }',
+         '            if (scroll.getChildCount() == 0 || !(scroll.getChildAt(0) instanceof LinearLayout)) {\n'
+         '                scroll.removeAllViews();\n'
+         '                final LinearLayout freshRow = new LinearLayout(scroll.getContext());\n'
+         '                freshRow.setOrientation(LinearLayout.HORIZONTAL);\n'
+         '                scroll.addView(freshRow, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, AndroidUtilities.dp(96)));\n'
+         '            }'),
+        # 3. My status is always built, and only the peer loop can be swallowed
+        ('    private void fillStories(LinearLayout row) {\n'
+         '        try {\n'
+         '            final StoriesController stories = getMessagesController().getStoriesController();\n'
+         '            final TLRPC.User self = UserConfig.getInstance(currentAccount).getCurrentUser();\n'
+         '            addBubble(row, self != null ? self.id : 0, self, "My status", self != null && stories.hasSelfStories());\n'
+         '            final ArrayList<TL_stories.PeerStories> peers = stories.getDialogListStories();',
+         '    private void fillStories(LinearLayout row) {\n'
+         '        final TLRPC.User self = UserConfig.getInstance(currentAccount).getCurrentUser();\n'
+         '        StoriesController stories = null;\n'
+         '        try {\n'
+         '            stories = getMessagesController().getStoriesController();\n'
+         '        } catch (Throwable ignore) {\n'
+         '        }\n'
+         '        // NelliGram: the self bubble is built first and cannot be lost to a failure below\n'
+         '        addBubble(row, self != null ? self.id : 0, self, "My status", self != null && stories != null && stories.hasSelfStories());\n'
+         '        if (stories == null) {\n'
+         '            return;\n'
+         '        }\n'
+         '        try {\n'
+         '            final ArrayList<TL_stories.PeerStories> peers = stories.getDialogListStories();'),
+        # 4. tapping My status with no story opens the recorder, as WhatsApp does
+        ('    private void openStoryFor(long dialogId) {\n'
+         '        if (dialogId == 0 || getContext() == null || !getMessagesController().getStoriesController().hasStories(dialogId)) {\n'
+         '            return;\n'
+         '        }',
+         '    private void openStoryFor(long dialogId) {\n'
+         '        if (dialogId == 0 || getContext() == null) {\n'
+         '            return;\n'
+         '        }\n'
+         '        final TLRPC.User self = UserConfig.getInstance(currentAccount).getCurrentUser();\n'
+         '        if (self != null && dialogId == self.id && !getMessagesController().getStoriesController().hasStories(dialogId)) {\n'
+         '            try {\n'
+         '                org.telegram.ui.Stories.recorder.StoryRecorder.getInstance(getParentActivity(), currentAccount).open(null);\n'
+         '            } catch (Throwable ignore) {\n'
+         '            }\n'
+         '            return;\n'
+         '        }\n'
+         '        if (!getMessagesController().getStoriesController().hasStories(dialogId)) {\n'
+         '            return;\n'
+         '        }'),
+    ],
+)
+changes.append("Updates tab: stories strip always builds My status, rebuilds its row, and opens the recorder from an empty My status")
