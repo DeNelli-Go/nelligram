@@ -1156,11 +1156,34 @@ public class NelliGramUpdatesActivity extends UniversalFragment implements Notif
 
     @Override
     protected CharSequence getTitle() {
-        return "Updates";
+        // NelliGram: the header names the installed build, so this screen always answers
+        // "which apk is this" without anyone having to guess.
+        final int b = buildNo();
+        return b > 0 ? "Updates b" + b : "Updates";
+    }
+
+    /** NelliGram: the installed build number, read from the package, never baked in. */
+    private int buildNo() {
+        try {
+            final android.content.Context ctx = getContext() != null ? getContext() : org.telegram.messenger.ApplicationLoader.applicationContext;
+            final android.content.pm.PackageInfo info = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0);
+            final int code = (int) (android.os.Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode);
+            return code - 74219;
+        } catch (Throwable ignore) {
+            return -1;
+        }
+    }
+
+    private String buildLabel() {
+        final int b = buildNo();
+        return b > 0 ? "build " + b + " / vc " + (74219 + b) : "build unknown";
     }
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        // NelliGram bisect: a plain row with no stories logic behind it, so the screen itself
+        // says whether this class is the one being shown and which build is installed.
+        items.add(UItem.asButton(-91067, "STATUS TEST", buildLabel()));
         items.add(StoriesStrip.of(this));
         if (channels.isEmpty()) {
             items.add(UItem.asButton(-1, "No channels yet").setEnabled(false));
@@ -1194,6 +1217,8 @@ public class NelliGramUpdatesActivity extends UniversalFragment implements Notif
             final HorizontalScrollView scroll = new HorizontalScrollView(context);
             scroll.setHorizontalScrollBarEnabled(false);
             scroll.setClipToPadding(false);
+            // NelliGram bisect: a visible band, so an empty strip still shows that it exists
+            scroll.setBackgroundColor(0x55FF00FF);
             final LinearLayout row = new LinearLayout(context);
             row.setOrientation(LinearLayout.HORIZONTAL);
             scroll.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, AndroidUtilities.dp(96)));
