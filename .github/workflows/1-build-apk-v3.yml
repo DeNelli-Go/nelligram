@@ -99,10 +99,10 @@ jobs:
           NELLI_BUILD: ${{ steps.bn.outputs.n }}
         run: |
           set -e
-          SCRIPT=$(ls -1 .github/*brand*.py | head -1)
-          echo "brand script: $SCRIPT"
-          test -n "$SCRIPT"
-          python3 "$SCRIPT"
+          for SCRIPT in $(ls -1 .github/*brand*.py | sort); do
+            echo "brand script: $SCRIPT"
+            python3 "$SCRIPT"
+          done
 
       - name: java syntax check
         run: |
