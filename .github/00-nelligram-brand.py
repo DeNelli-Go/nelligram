@@ -3173,3 +3173,39 @@ patch(
     ],
 )
 changes.append("Updates tab: stories strip always builds My status, rebuilds its row, and opens the recorder from an empty My status")
+
+
+# 69. the chip row is pinned over the list, and the list scrolls under it: the top row of the
+#     list showed through the band between the action bar and the chips. Put an opaque band
+#     behind the chips, from the top of the page down to the chips' own top, so list content
+#     clips below the chip row instead of bleeding above it.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("    private android.widget.HorizontalScrollView nelliChips;\n",
+         "    private android.widget.HorizontalScrollView nelliChips;\n"
+         "    private android.view.View nelliHeaderBand;\n"),
+        ("            initNelliChips(context);\n"
+         "            contentView.addView(nelliChips, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, NELLI_CHIPS_HEIGHT, Gravity.TOP));\n",
+         "            initNelliChips(context);\n"
+         "            nelliHeaderBand = new android.view.View(context);\n"
+         "            nelliHeaderBand.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider));\n"
+         "            contentView.addView(nelliHeaderBand, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));\n"
+         "            contentView.addView(nelliChips, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, NELLI_CHIPS_HEIGHT, Gravity.TOP));\n"),
+        ("            nelliChipsBaseY = (fragmentSearchField != null ? fragmentSearchField.getTranslationY() : 0f) + dp(SEARCH_FIELD_HEIGHT);\n"
+         "            nelliChips.setTranslationY(nelliChipsBaseY);\n"
+         "            totalOffset += dp(NELLI_CHIPS_HEIGHT) * nelliChips.getAlpha();\n",
+         "            nelliChipsBaseY = (fragmentSearchField != null ? fragmentSearchField.getTranslationY() : 0f) + dp(SEARCH_FIELD_HEIGHT);\n"
+         "            nelliChips.setTranslationY(nelliChipsBaseY);\n"
+         "            totalOffset += dp(NELLI_CHIPS_HEIGHT) * nelliChips.getAlpha();\n"
+         "            if (nelliHeaderBand != null) {\n"
+         "                final int nelliBandHeight = Math.max(0, (int) nelliChipsBaseY);\n"
+         "                if (nelliHeaderBand.getLayoutParams().height != nelliBandHeight) {\n"
+         "                    nelliHeaderBand.getLayoutParams().height = nelliBandHeight;\n"
+         "                    nelliHeaderBand.requestLayout();\n"
+         "                }\n"
+         "                nelliHeaderBand.setVisibility(nelliChips.getVisibility() == View.VISIBLE && !searchIsShowed ? View.VISIBLE : View.GONE);\n"
+         "            }\n"),
+    ],
+)
+changes.append("chats: an opaque band behind the chip row so list content clips below the chips")
