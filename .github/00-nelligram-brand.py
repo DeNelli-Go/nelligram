@@ -3199,12 +3199,19 @@ patch(
          "            nelliChips.setTranslationY(nelliChipsBaseY);\n"
          "            totalOffset += dp(NELLI_CHIPS_HEIGHT) * nelliChips.getAlpha();\n"
          "            if (nelliHeaderBand != null) {\n"
-         "                final int nelliBandHeight = Math.max(0, (int) nelliChipsBaseY);\n"
+         "                // the band runs to whichever is lower of the search field and the chips, and it\n"
+         "                // stays there in every state, so nothing scrolls into view above them\n"
+         "                int nelliBandHeight = Math.max(0, (int) nelliChipsBaseY + dp(NELLI_CHIPS_HEIGHT));\n"
+         "                if (fragmentSearchField != null) {\n"
+         "                    nelliBandHeight = Math.max(nelliBandHeight, (int) (fragmentSearchField.getTranslationY() + fragmentSearchField.getHeight()));\n"
+         "                }\n"
+         "                nelliBandHeight = Math.max(0, nelliBandHeight);\n"
          "                if (nelliHeaderBand.getLayoutParams().height != nelliBandHeight) {\n"
          "                    nelliHeaderBand.getLayoutParams().height = nelliBandHeight;\n"
          "                    nelliHeaderBand.requestLayout();\n"
          "                }\n"
-         "                nelliHeaderBand.setVisibility(nelliChips.getVisibility() == View.VISIBLE && !searchIsShowed ? View.VISIBLE : View.GONE);\n"
+         "                final boolean nelliBandNeeded = nelliChips.getVisibility() == View.VISIBLE || (fragmentSearchField != null && fragmentSearchField.getVisibility() == View.VISIBLE);\n"
+         "                nelliHeaderBand.setVisibility(isNelliChatList() && !searchIsShowed && !onlySelect && nelliBandNeeded ? View.VISIBLE : View.GONE);\n"
          "            }\n"),
     ],
 )
