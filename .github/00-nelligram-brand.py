@@ -3209,3 +3209,31 @@ patch(
     ],
 )
 changes.append("chats: an opaque band behind the chip row so list content clips below the chips")
+
+
+# 70. the two floating buttons sit over the list, so the last rows could never be scrolled clear
+#     of them. Add the buttons' own height to the list's bottom padding on the chat list, taken
+#     from the views themselves so it stays right whatever their size.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("        } else {\n"
+         "            return navigationBarHeight + additionNavigationBarHeight;\n"
+         "        }\n"
+         "    }",
+         "        } else {\n"
+         "            int nelliFabExtra = 0;\n"
+         "            if (isNelliChatList()) {\n"
+         "                if (floatingButton3 != null && floatingButton3.getVisibility() == View.VISIBLE) {\n"
+         "                    nelliFabExtra += Math.max(floatingButton3.getHeight(), dp(56)) + dp(16);\n"
+         "                }\n"
+         "                if (floatingButtonStories != null && floatingButtonStories.getVisibility() == View.VISIBLE) {\n"
+         "                    nelliFabExtra += Math.max(floatingButtonStories.getHeight(), dp(40)) + dp(12);\n"
+         "                }\n"
+         "            }\n"
+         "            return navigationBarHeight + additionNavigationBarHeight + nelliFabExtra;\n"
+         "        }\n"
+         "    }"),
+    ],
+)
+changes.append("chats: list bottom padding clears the floating buttons")
