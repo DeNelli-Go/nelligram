@@ -3237,3 +3237,27 @@ patch(
     ],
 )
 changes.append("chats: list bottom padding clears the floating buttons")
+
+
+# 71. the archive page is opened as a new fragment and was drawn while it was still being laid
+#     out, so it could be caught half-slid with its search field past the edge of the screen and
+#     a row shifted out of the page. Hold the page's content invisible until its first layout pass
+#     has run, so it is only ever shown complete.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("        return fragmentView;\n    }",
+         "        // NelliGram: a folder or archive page is shown only after its first layout pass,\n"
+         "        // so it can never be caught half laid out while the transition into it runs\n"
+         "        if (fragmentView != null && folderId != 0) {\n"
+         "            fragmentView.setVisibility(View.INVISIBLE);\n"
+         "            fragmentView.post(() -> {\n"
+         "                if (fragmentView != null) {\n"
+         "                    fragmentView.setVisibility(View.VISIBLE);\n"
+         "                }\n"
+         "            });\n"
+         "        }\n"
+         "        return fragmentView;\n    }"),
+    ],
+)
+changes.append("archive page: content shown only after its first layout pass")
