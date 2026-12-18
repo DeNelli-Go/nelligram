@@ -116,5 +116,35 @@ patch(
 )
 changes.append("Updates tab: title no longer shows the build number")
 
+
+# 78. the adapter paints every list cell with the window background, and on the Updates tab that
+#     colour is a green block that the story strip carries across its whole width, so the strip
+#     reads as a large empty green rectangle beside the two circles. Give the strip a transparent
+#     background so it sits on the list like the channel rows do.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/NelliGramUpdatesActivity.java",
+    [
+        ("            final LinearLayout row = (LinearLayout) scroll.getChildAt(0);\n",
+         "            // NelliGram: no cell background here - the adapter's window colour showed as\n"
+         "            // an empty green block beside the circles\n"
+         "            view.setBackground(null);\n"
+         "            final LinearLayout row = (LinearLayout) scroll.getChildAt(0);\n"),
+    ],
+)
+changes.append("Updates tab: the story strip no longer paints a background block beside the circles")
+
+# 79. the tab bar is a blurred glass drawable, so chat rows and timestamps stay legible through
+#     it. Make it a solid bar in the window colour.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java",
+    [
+        ("        tabsView.setBackground(tabsViewBackground);\n",
+         "        tabsView.setBackground(tabsViewBackground);\n"
+         "        // NelliGram: a solid tab bar, so rows do not show through behind it\n"
+         "        tabsView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));\n"),
+    ],
+)
+changes.append("tabs: the bottom bar is solid, rows no longer show through it")
+
 for c in changes:
     print(c)
