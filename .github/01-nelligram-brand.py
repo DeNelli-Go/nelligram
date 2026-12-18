@@ -202,5 +202,77 @@ patch(
 )
 changes.append("chats: search bar pinned in place, connection state no longer takes over the title")
 
+
+# 82. the green block beside the story circles: the strip cell was made transparent in 77, and the
+#     block stayed, so it was never the cell's own colour - it is the page background
+#     (key_windowBackgroundGray) showing through a transparent cell while the channel rows below
+#     paint key_windowBackgroundWhite. Give the cell the same colour the rows use.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/NelliGramUpdatesActivity.java",
+    [
+        ("            // NelliGram: no cell background here - the adapter's window colour showed as\n"
+         "            // an empty green block beside the circles\n"
+         "            view.setBackground(null);\n",
+         "            // NelliGram: paint the cell the same colour the channel rows use. Leaving it\n"
+         "            // transparent showed the page's windowBackgroundGray through it, which is the\n"
+         "            // block that was sitting beside the circles\n"
+         "            view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));\n"),
+    ],
+)
+
+# 83. a thin line under the header while the connection is down, instead of the title turning into
+#     "Waiting for network". LaunchActivity already receives the connection notification, so it
+#     pushes the state to the tab screen.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java",
+    [
+        ("    public void didReceivedNotification(int id, int account, Object... args) {",
+         "    private android.widget.TextView nelliNetBanner;\n"
+         "\n"
+         "    // NelliGram: the connection state is a thin line under the header, shown only while it\n"
+         "    // is not up. It is created on demand so it costs nothing when the network is fine.\n"
+         "    public void nelliShowConnectionState(int state) {\n"
+         "        if (contentView == null) {\n"
+         "            return;\n"
+         "        }\n"
+         "        if (nelliNetBanner == null) {\n"
+         "            nelliNetBanner = new android.widget.TextView(getContext());\n"
+         "            nelliNetBanner.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11);\n"
+         "            nelliNetBanner.setGravity(android.view.Gravity.CENTER_VERTICAL);\n"
+         "            nelliNetBanner.setPadding(org.telegram.messenger.AndroidUtilities.dp(16), 0, org.telegram.messenger.AndroidUtilities.dp(16), 0);\n"
+         "            nelliNetBanner.setBackgroundColor(getThemedColor(org.telegram.ui.ActionBar.Theme.key_windowBackgroundWhite));\n"
+         "            nelliNetBanner.setTextColor(getThemedColor(org.telegram.ui.ActionBar.Theme.key_windowBackgroundWhiteGrayText));\n"
+         "            nelliNetBanner.setVisibility(android.view.View.GONE);\n"
+         "            contentView.addView(nelliNetBanner, org.telegram.ui.Components.LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 20, android.view.Gravity.TOP | android.view.Gravity.FILL_HORIZONTAL, 0, org.telegram.ui.ActionBar.ActionBar.getCurrentActionBarHeight(), 0, 0));\n"
+         "        }\n"
+         "        final boolean show = state == org.telegram.messenger.ConnectionsManager.ConnectionStateWaitingForNetwork\n"
+         "                || state == org.telegram.messenger.ConnectionsManager.ConnectionStateConnecting\n"
+         "                || state == org.telegram.messenger.ConnectionsManager.ConnectionStateConnectingToProxy;\n"
+         "        nelliNetBanner.setVisibility(show ? android.view.View.VISIBLE : android.view.View.GONE);\n"
+         "        if (show) {\n"
+         "            nelliNetBanner.setText(state == org.telegram.messenger.ConnectionsManager.ConnectionStateWaitingForNetwork ? \"Waiting for network\"\n"
+         "                    : (state == org.telegram.messenger.ConnectionsManager.ConnectionStateConnecting ? \"Connecting\" : \"Connecting to proxy\"));\n"
+         "        }\n"
+         "    }\n"
+         "\n"
+         "    public void didReceivedNotification(int id, int account, Object... args) {"),
+    ],
+)
+
+# 84. send that state to the tab screen instead of letting the title change
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java",
+    [
+        ("        if (!mainFragmentsStack.isEmpty() && mainFragmentsStack.get(mainFragmentsStack.size() - 1) instanceof MainTabsActivity) {\n"
+         "            return;\n"
+         "        }\n",
+         "        if (!mainFragmentsStack.isEmpty() && mainFragmentsStack.get(mainFragmentsStack.size() - 1) instanceof MainTabsActivity) {\n"
+         "            ((MainTabsActivity) mainFragmentsStack.get(mainFragmentsStack.size() - 1)).nelliShowConnectionState(currentConnectionState);\n"
+         "            return;\n"
+         "        }\n"),
+    ],
+)
+changes.append("updates: story strip cell matches the rows; tabs: thin connection line under the header")
+
 for c in changes:
     print(c)
