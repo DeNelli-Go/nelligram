@@ -226,7 +226,7 @@ patch(
 patch(
     "TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java",
     [
-        ("    public void didReceivedNotification(int id, int account, Object... args) {",
+        ("    @Override\n    public void didReceivedNotification(int id, int account, Object... args) {",
          "    private android.widget.TextView nelliNetBanner;\n"
          "\n"
          "    // NelliGram: the connection state is a thin line under the header, shown only while it\n"
@@ -245,17 +245,17 @@ patch(
          "            nelliNetBanner.setVisibility(android.view.View.GONE);\n"
          "            contentView.addView(nelliNetBanner, org.telegram.ui.Components.LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 20, android.view.Gravity.TOP | android.view.Gravity.FILL_HORIZONTAL, 0, org.telegram.ui.ActionBar.ActionBar.getCurrentActionBarHeight(), 0, 0));\n"
          "        }\n"
-         "        final boolean show = state == org.telegram.messenger.ConnectionsManager.ConnectionStateWaitingForNetwork\n"
-         "                || state == org.telegram.messenger.ConnectionsManager.ConnectionStateConnecting\n"
-         "                || state == org.telegram.messenger.ConnectionsManager.ConnectionStateConnectingToProxy;\n"
+         "        final boolean show = state == org.telegram.tgnet.ConnectionsManager.ConnectionStateWaitingForNetwork\n"
+         "                || state == org.telegram.tgnet.ConnectionsManager.ConnectionStateConnecting\n"
+         "                || state == org.telegram.tgnet.ConnectionsManager.ConnectionStateConnectingToProxy;\n"
          "        nelliNetBanner.setVisibility(show ? android.view.View.VISIBLE : android.view.View.GONE);\n"
          "        if (show) {\n"
-         "            nelliNetBanner.setText(state == org.telegram.messenger.ConnectionsManager.ConnectionStateWaitingForNetwork ? \"Waiting for network\"\n"
-         "                    : (state == org.telegram.messenger.ConnectionsManager.ConnectionStateConnecting ? \"Connecting\" : \"Connecting to proxy\"));\n"
+         "            nelliNetBanner.setText(state == org.telegram.tgnet.ConnectionsManager.ConnectionStateWaitingForNetwork ? \"Waiting for network\"\n"
+         "                    : (state == org.telegram.tgnet.ConnectionsManager.ConnectionStateConnecting ? \"Connecting\" : \"Connecting to proxy\"));\n"
          "        }\n"
          "    }\n"
          "\n"
-         "    public void didReceivedNotification(int id, int account, Object... args) {"),
+         "    @Override\n    public void didReceivedNotification(int id, int account, Object... args) {"),
     ],
 )
 
