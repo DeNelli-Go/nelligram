@@ -162,5 +162,45 @@ patch(
 )
 changes.append("chats: smaller floating buttons, pulled down towards the tab bar")
 
+
+# 81. two things the fixed header still needed:
+#     a) the search field was still translated by scrollYOffset in the draw pass, so it slid up
+#        out of view as soon as the list scrolled, which is the blank band and the row left
+#        sitting behind the chips. Pin it.
+#     b) the connection state was written into the action bar title, so the Chats header turned
+#        into "Waiting for network" / "Connecting". The tabs keep their own title.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("                    fragmentSearchField.setTranslationY(lerp(\n"
+         "                        scrollYOffset + tabsYOffset + storiesOverscroll - dp(4),\n"
+         "                        -dp(SEARCH_FIELD_HEIGHT + (hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0)),\n"
+         "                        searchAnimationProgress\n"
+         "                    ));",
+         "                    // NelliGram: the search bar stays where it is - the header never\n"
+         "                    // slides away, so the list is not left with a blank band above it\n"
+         "                    fragmentSearchField.setTranslationY(lerp(\n"
+         "                        -dp(4),\n"
+         "                        -dp(SEARCH_FIELD_HEIGHT + (hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0)),\n"
+         "                        searchAnimationProgress\n"
+         "                    ));"),
+    ],
+)
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java",
+    [
+        ("        currentConnectionState = ConnectionsManager.getInstance(currentAccount).getConnectionState();\n"
+         "        if (currentConnectionState == ConnectionsManager.ConnectionStateWaitingForNetwork) {",
+         "        currentConnectionState = ConnectionsManager.getInstance(currentAccount).getConnectionState();\n"
+         "        // NelliGram: the tab screens keep their own titles; the connection state does not\n"
+         "        // take over the header there\n"
+         "        if (!mainFragmentsStack.isEmpty() && mainFragmentsStack.get(mainFragmentsStack.size() - 1) instanceof MainTabsActivity) {\n"
+         "            return;\n"
+         "        }\n"
+         "        if (currentConnectionState == ConnectionsManager.ConnectionStateWaitingForNetwork) {"),
+    ],
+)
+changes.append("chats: search bar pinned in place, connection state no longer takes over the title")
+
 for c in changes:
     print(c)
