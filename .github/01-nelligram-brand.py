@@ -67,5 +67,22 @@ patch(
 )
 changes.append("tabs: pager pages snap to exact positions when the pager rests")
 
+
+# 75. the chat list draws into its own padding because it is created with clipToPadding(false),
+#     and that padding is exactly the strip where the search field and the chips sit, so rows
+#     were legible through the search bar and above the chips. Clip the chat list's content at
+#     the padding edge instead. This is the mechanism that was missing in 69, 72 and the band:
+#     covering the strip with a view could never stop the list drawing into it.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("            viewPage.listView.setClipToPadding(false);\n",
+         "            // NelliGram: clip the chat list at the header's padding edge, so its rows\n"
+         "            // cannot be drawn in the strip where the search field and the chips sit\n"
+         "            viewPage.listView.setClipToPadding(isNelliChatList());\n"),
+    ],
+)
+changes.append("chats: the list clips its content at the header edge instead of drawing into it")
+
 for c in changes:
     print(c)
