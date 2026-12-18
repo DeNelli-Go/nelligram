@@ -266,8 +266,19 @@ patch(
         ("        if (!mainFragmentsStack.isEmpty() && mainFragmentsStack.get(mainFragmentsStack.size() - 1) instanceof MainTabsActivity) {\n"
          "            return;\n"
          "        }\n",
-         "        if (!mainFragmentsStack.isEmpty() && mainFragmentsStack.get(mainFragmentsStack.size() - 1) instanceof MainTabsActivity) {\n"
-         "            ((MainTabsActivity) mainFragmentsStack.get(mainFragmentsStack.size() - 1)).nelliShowConnectionState(currentConnectionState);\n"
+         "        // NelliGram: the tab screen is not always the top of the stack - the page shown\n"
+         "        // inside it can be the last fragment - so look for it anywhere in the stack.\n"
+         "        // Wherever it is, the tab screen keeps its own title and shows the connection\n"
+         "        // state as a line under the header instead.\n"
+         "        MainTabsActivity nelliTabs = null;\n"
+         "        for (int a = mainFragmentsStack.size() - 1; a >= 0; a--) {\n"
+         "            if (mainFragmentsStack.get(a) instanceof MainTabsActivity) {\n"
+         "                nelliTabs = (MainTabsActivity) mainFragmentsStack.get(a);\n"
+         "                break;\n"
+         "            }\n"
+         "        }\n"
+         "        if (nelliTabs != null) {\n"
+         "            nelliTabs.nelliShowConnectionState(currentConnectionState);\n"
          "            return;\n"
          "        }\n"),
     ],
