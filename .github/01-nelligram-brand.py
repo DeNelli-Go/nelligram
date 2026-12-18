@@ -285,5 +285,37 @@ patch(
 )
 changes.append("updates: story strip cell matches the rows; tabs: thin connection line under the header")
 
+
+# 85. the pin in 79 went into the wrong branch. On a phone the right sliding container always
+#     holds a fragment, so the first branch is the one that runs, and it still added the scroll
+#     offset - which is why the search bar kept sliding away. Pin that branch too.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("                    fragmentSearchField.setTranslationY(lerp(scrollYOffset + tabsYOffset, -dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0), rightSlidingProgress) + getSearchFieldAdditionOffset());",
+         "                    // NelliGram: no scroll offset here either - the bar stays put\n"
+         "                    fragmentSearchField.setTranslationY(lerp(tabsYOffset, -dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0), rightSlidingProgress) + getSearchFieldAdditionOffset());"),
+    ],
+)
+
+# 86. skipping the title write was not enough: the overlay had already been set once during
+#     startup, before the tab screen was in the stack, and it stayed on the action bar. Clear it
+#     explicitly whenever the tabs are showing.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java",
+    [
+        ("        if (nelliTabs != null) {\n"
+         "            nelliTabs.nelliShowConnectionState(currentConnectionState);\n"
+         "            return;\n"
+         "        }\n",
+         "        if (nelliTabs != null) {\n"
+         "            nelliTabs.nelliShowConnectionState(currentConnectionState);\n"
+         "            actionBarLayout.setTitleOverlayText(null, 0, null);\n"
+         "            return;\n"
+         "        }\n"),
+    ],
+)
+changes.append("chats: search bar pinned in the branch that actually runs; tabs: title overlay cleared")
+
 for c in changes:
     print(c)
