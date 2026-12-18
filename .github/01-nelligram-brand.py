@@ -146,5 +146,21 @@ patch(
 )
 changes.append("tabs: the bottom bar is solid, rows no longer show through it")
 
+
+# 80. the two floating buttons sat high enough to cover timestamps and unread badges on the rows
+#     underneath. Shrink both and pull them down towards the tab bar, so they still float but take
+#     far less of the list: the chat button 56 -> 46 with its margin 36 -> 20, the AI button
+#     48 -> 40 with its margin 104 -> 74 so it stays just above the smaller chat button.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("((android.view.ViewGroup) fragmentView).addView(nelliFab, LayoutHelper.createFrame(56, 56, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, DialogsActivity.MAIN_TABS_HEIGHT + AndroidUtilities.navigationBarHeight + 36));",
+         "((android.view.ViewGroup) fragmentView).addView(nelliFab, LayoutHelper.createFrame(46, 46, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 14, DialogsActivity.MAIN_TABS_HEIGHT + AndroidUtilities.navigationBarHeight + 20));"),
+        ("((android.view.ViewGroup) fragmentView).addView(nelliAiFab, LayoutHelper.createFrame(48, 48, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 20, DialogsActivity.MAIN_TABS_HEIGHT + AndroidUtilities.navigationBarHeight + 104));",
+         "((android.view.ViewGroup) fragmentView).addView(nelliAiFab, LayoutHelper.createFrame(40, 40, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, DialogsActivity.MAIN_TABS_HEIGHT + AndroidUtilities.navigationBarHeight + 74));"),
+    ],
+)
+changes.append("chats: smaller floating buttons, pulled down towards the tab bar")
+
 for c in changes:
     print(c)
