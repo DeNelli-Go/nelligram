@@ -84,5 +84,37 @@ patch(
 )
 changes.append("chats: the list clips its content at the header edge instead of drawing into it")
 
+
+# 76. the chat list header still collapsed on scroll: nelliSetHeaderHide slides the search field
+#     up and fades it and the chips out, which leaves a dead band where the bar was, pushes the
+#     chips down away from the list's padding line, and lets a row show above them. WhatsApp's
+#     chat list header never collapses, so pin it: the hide factor stays at zero and the search
+#     bar and chips are always in place.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("    private void nelliSetHeaderHide(float h) {\n"
+         "        if (h < 0f) h = 0f;\n",
+         "    private void nelliSetHeaderHide(float h) {\n"
+         "        // NelliGram: the chat list header is fixed. The search bar and the chips never\n"
+         "        // slide away, so there is no collapsed state to line the list up with.\n"
+         "        h = 0f;\n"
+         "        if (h < 0f) h = 0f;\n"),
+    ],
+)
+changes.append("chats: the header no longer collapses on scroll - search bar and chips stay put")
+
+# 77. the build number in the Updates title was a bisect aid from build 67. It has done its job
+#     and belongs out of the interface.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/NelliGramUpdatesActivity.java",
+    [
+        ("        final int b = buildNo();\n"
+         "        return b > 0 ? \"Updates b\" + b : \"Updates\";",
+         "        return \"Updates\";"),
+    ],
+)
+changes.append("Updates tab: title no longer shows the build number")
+
 for c in changes:
     print(c)
