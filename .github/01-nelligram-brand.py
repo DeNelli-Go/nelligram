@@ -452,5 +452,43 @@ patch(
 )
 changes.append("about: NelliGram instead of Telegram for Android")
 
+
+# 93. three things the list top and the About line still needed.
+#     a) the list's top inset is taken from the bottom of the chip strip, so the dead gap between
+#        the search bar and the chips closes and no row is left sliced behind the chips;
+#     b) the list gets bottom padding so nothing sits under the Nelli AI button at rest;
+#     c) the About line is composed with our own name and our own code instead of upstream's.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("        nelliAiFabView = nelliAiFab;",
+         "        nelliAiFabView = nelliAiFab;\n"
+         "        // NelliGram: the list begins exactly where the chip strip ends, and leaves room at the\n"
+         "        // bottom for the floating buttons, so no row is sliced above the chips and none sits\n"
+         "        // under the buttons at rest\n"
+         "        if (listView != null && filterTabsView != null) {\n"
+         "            filterTabsView.post(() -> {\n"
+         "                if (listView == null || filterTabsView == null) {\n"
+         "                    return;\n"
+         "                }\n"
+         "                final int nelliTop = (int) (filterTabsView.getY() + filterTabsView.getHeight());\n"
+         "                final int nelliBottom = Math.max(listView.getPaddingBottom(), AndroidUtilities.dp(64));\n"
+         "                if (nelliTop > 0 && (listView.getPaddingTop() != nelliTop || listView.getPaddingBottom() != nelliBottom)) {\n"
+         "                    listView.setPadding(listView.getPaddingLeft(), nelliTop, listView.getPaddingRight(), nelliBottom);\n"
+         "                }\n"
+         "            });\n"
+         "        }"),
+    ],
+)
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java",
+    [
+        ('            return formatString(R.string.TelegramVersion, String.format(Locale.US, "v%s (%d)\\n%s", pInfo.versionName, code, abi));',
+         '            final long nelliCode = Build.VERSION.SDK_INT >= 28 ? pInfo.getLongVersionCode() : pInfo.versionCode;\n'
+         '            return formatString(R.string.TelegramVersion, String.format(Locale.US, "1.0 (%d)\\n%s", nelliCode, abi));'),
+    ],
+)
+changes.append("chats: list inset at the chip strip and bottom room for the buttons; about: our own name and code")
+
 for c in changes:
     print(c)
