@@ -344,5 +344,52 @@ patch(
 )
 changes.append("chats: page background black in every theme; tagged NelliField log while scrolling")
 
+
+# 89. three header items in one pass:
+#     a) the chip strip can be left parked on his folders, which reads as "the chips are wrong".
+#        On the first build of this screen in the process it starts at All; after that his own
+#        choice is kept.
+#     b) the NelliField line also goes to a file in the app's own storage, so the answer survives
+#        without logcat.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("    private FilterTabsView filterTabsView;",
+         "    private FilterTabsView filterTabsView;\n"
+         "    // NelliGram: first build of this screen in the process, and the last field position written\n"
+         "    private static boolean nelliChipsResetDone;\n"
+         "    private static float nelliLastLoggedTy = Float.NaN;"),
+        ("            filterTabsView.setVisibility(View.GONE);\n"
+         "            canShowFilterTabsView = false;",
+         "            // NelliGram: cold start begins at All, so the strip is never left parked on the\n"
+         "            // folders; later visits keep whatever he picked\n"
+         "            if (!nelliChipsResetDone) {\n"
+         "                nelliChipsResetDone = true;\n"
+         "                filterTabsView.post(() -> {\n"
+         "                    final FilterTabsView.Tab nelliFirstTab = filterTabsView.getTab(0);\n"
+         "                    if (nelliFirstTab != null) {\n"
+         "                        filterTabsView.scrollToTab(nelliFirstTab, 0);\n"
+         "                    }\n"
+         "                });\n"
+         "            }\n"
+         "            filterTabsView.setVisibility(View.GONE);\n"
+         "            canShowFilterTabsView = false;"),
+        ("                        android.util.Log.d(\"NelliField\", \"scroll=\" + scrollYOffset + \" tabs=\" + tabsYOffset + \" ty=\" + fragmentSearchField.getTranslationY() + \" alpha=\" + fragmentSearchField.getAlpha());",
+         "                        android.util.Log.d(\"NelliField\", \"scroll=\" + scrollYOffset + \" tabs=\" + tabsYOffset + \" ty=\" + fragmentSearchField.getTranslationY() + \" alpha=\" + fragmentSearchField.getAlpha());\n"
+         "                        final float nelliTy = fragmentSearchField.getTranslationY();\n"
+         "                        if (nelliTy != nelliLastLoggedTy) {\n"
+         "                            nelliLastLoggedTy = nelliTy;\n"
+         "                            try {\n"
+         "                                final java.io.File nelliLog = new java.io.File(org.telegram.messenger.ApplicationLoader.applicationContext.getFilesDir(), \"nelligram-field.log\");\n"
+         "                                final java.io.FileOutputStream nelliOut = new java.io.FileOutputStream(nelliLog, true);\n"
+         "                                nelliOut.write((\"scroll=\" + scrollYOffset + \" tabs=\" + tabsYOffset + \" ty=\" + nelliTy + \"\\n\").getBytes());\n"
+         "                                nelliOut.close();\n"
+         "                            } catch (Throwable ignore) {\n"
+         "                            }\n"
+         "                        }"),
+    ],
+)
+changes.append("chats: chip strip starts at All on cold start; NelliField also written to nelligram-field.log")
+
 for c in changes:
     print(c)
