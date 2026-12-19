@@ -523,5 +523,18 @@ patch(
 )
 changes.append("settings: Premium, Stars, Business and Send a Gift hidden")
 
+
+# 96. the strip band again, with a different painter in mind: the cell was painted with
+#     windowBackgroundWhite and the band survived, which means that colour is the band. Paint the
+#     cell with the page colour instead - the same one the list and the page behind it use.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/NelliGramUpdatesActivity.java",
+    [
+        ("            view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));",
+         "            view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));"),
+    ],
+)
+changes.append("updates: story strip cell uses the page colour, not the window colour")
+
 for c in changes:
     print(c)
