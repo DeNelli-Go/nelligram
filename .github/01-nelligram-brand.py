@@ -491,5 +491,19 @@ patch(
 )
 changes.append("chats: list inset at the chip strip and bottom room for the buttons; about: our own name and code")
 
+
+# 94. the rest of the visible branding: the two Settings rows that carry the old name, and the
+#     share sheet title, which is a separate string from the app label.
+patch(
+    "TMessagesProj/src/main/res/values/strings.xml",
+    [
+        ('<string name="TelegramFaq">Telegram FAQ</string>',
+         '<string name="TelegramFaq">NelliGram FAQ</string>'),
+        ('<string name="TelegramFeatures">Telegram Features</string>',
+         '<string name="TelegramFeatures">NelliGram Features</string>'),
+    ],
+)
+changes.append("settings: NelliGram FAQ and NelliGram Features instead of Telegram")
+
 for c in changes:
     print(c)
