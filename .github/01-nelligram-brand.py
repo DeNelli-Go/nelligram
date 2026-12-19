@@ -441,5 +441,16 @@ patch(
 )
 changes.append("chats: Nelli AI button hides while the list scrolls, returns after it stops")
 
+
+# 92. branding: the About line is built from this string, so it read "Telegram for Android".
+patch(
+    "TMessagesProj/src/main/res/values/strings.xml",
+    [
+        ('<string name="TelegramVersion">Telegram for Android %1$s</string>',
+         '<string name="TelegramVersion">NelliGram %1$s</string>'),
+    ],
+)
+changes.append("about: NelliGram instead of Telegram for Android")
+
 for c in changes:
     print(c)
