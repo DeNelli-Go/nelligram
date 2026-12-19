@@ -505,5 +505,23 @@ patch(
 )
 changes.append("settings: NelliGram FAQ and NelliGram Features instead of Telegram")
 
+
+# 95. the four Settings rows that sell Telegram's own paid products cannot work in this fork, so
+#     they are hidden rather than renamed: a "NelliGram Premium" label would imply we take the money.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java",
+    [
+        ('            items.add(SettingCell.Factory.of(11, 0xFFB659FF, 0xFF617CFF, R.drawable.settings_premium, getString(R.string.TelegramPremium)));',
+         '            // NelliGram: Telegram Premium hidden - the subscription cannot work in a fork'),
+        ('            items.add(SettingCell.Factory.of(12, 0xFFEFA612, 0xFFE77512, R.drawable.settings_stars, getString(R.string.TelegramStars), null, c.balanceAvailable() && balance > 0 ? StarsIntroActivity.formatStarsAmount(c.getBalance(), 0.85f, \' \') : ""));',
+         '            // NelliGram: Telegram Stars hidden - the balance is Telegram\'s, not ours'),
+        ('            items.add(SettingCell.Factory.of(15, 0xFFF45255, 0xFFDF3955, R.drawable.settings_business, getString(R.string.TelegramBusiness)));',
+         '            // NelliGram: Telegram Business hidden - it cannot work in a fork'),
+        ('            items.add(SettingCell.Factory.of(16, 0xFFF38B31, 0xFFE26314, R.drawable.settings_gift, getString(R.string.SendAGift)));',
+         '            // NelliGram: Send a Gift hidden - it spends Telegram Stars'),
+    ],
+)
+changes.append("settings: Premium, Stars, Business and Send a Gift hidden")
+
 for c in changes:
     print(c)
