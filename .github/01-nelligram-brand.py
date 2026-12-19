@@ -317,5 +317,32 @@ patch(
 )
 changes.append("chats: search bar pinned in the branch that actually runs; tabs: title overlay cleared")
 
+
+# 87. the green tint behind the chat and Contacts headers and the green blob under the Chats
+#     badge are both windowBackgroundGray. Every bundled theme carries its own value and the
+#     theme wins over the java table, so set it in the theme files themselves: the page
+#     background becomes the same near-black the lists use, and the tint and the blob go with it.
+import re as _re
+for _t in sorted((root / "TMessagesProj/src/main/assets").glob("*.attheme")):
+    _txt = _t.read_text(encoding="utf-8", errors="ignore")
+    _new, _n = _re.subn(r"(?m)^windowBackgroundGray=-?\d+$", "windowBackgroundGray=-16777216", _txt)
+    if _n:
+        _t.write_text(_new, encoding="utf-8")
+        changes.append(f"{_t.name}: windowBackgroundGray -> black")
+
+# 88. one tagged line per draw of the chat list while it is scrolled, so the next recording
+#     answers the search-field question from logcat instead of from our reading of frames.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("                    fragmentSearchField.setTranslationY(lerp(tabsYOffset, -dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0), rightSlidingProgress) + getSearchFieldAdditionOffset());",
+         "                    fragmentSearchField.setTranslationY(lerp(tabsYOffset, -dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0), rightSlidingProgress) + getSearchFieldAdditionOffset());\n"
+         "                    if (scrollYOffset != 0 || tabsYOffset != 0) {\n"
+         "                        android.util.Log.d(\"NelliField\", \"scroll=\" + scrollYOffset + \" tabs=\" + tabsYOffset + \" ty=\" + fragmentSearchField.getTranslationY() + \" alpha=\" + fragmentSearchField.getAlpha());\n"
+         "                    }"),
+    ],
+)
+changes.append("chats: page background black in every theme; tagged NelliField log while scrolling")
+
 for c in changes:
     print(c)
