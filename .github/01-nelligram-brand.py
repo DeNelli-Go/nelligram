@@ -409,5 +409,37 @@ patch(
 )
 changes.append("chat: plain background, no pattern mask")
 
+
+# 91. the Nelli AI button sits where he wants it, above the footer beside the new-chat button,
+#     but it covered the last row's timestamp while the list moved. Keep its place, change its
+#     behaviour: it hides while the list is scrolling and comes back half a second after it stops.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("    private static float nelliLastLoggedTy = Float.NaN;",
+         "    private static float nelliLastLoggedTy = Float.NaN;\n"
+         "    // NelliGram: the AI button hides while the list scrolls, so it stops covering timestamps\n"
+         "    private View nelliAiFabView;\n"
+         "    private float nelliLastScrollOffset = -1f;\n"
+         "    private final Runnable nelliShowAiFab = () -> {\n"
+         "        if (nelliAiFabView != null) {\n"
+         "            nelliAiFabView.setVisibility(View.VISIBLE);\n"
+         "        }\n"
+         "    };"),
+        ("        ((android.view.ViewGroup) fragmentView).addView(nelliAiFab, LayoutHelper.createFrame(40, 40, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, DialogsActivity.MAIN_TABS_HEIGHT + AndroidUtilities.navigationBarHeight + 74));",
+         "        ((android.view.ViewGroup) fragmentView).addView(nelliAiFab, LayoutHelper.createFrame(40, 40, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, DialogsActivity.MAIN_TABS_HEIGHT + AndroidUtilities.navigationBarHeight + 74));\n"
+         "        nelliAiFabView = nelliAiFab;"),
+        ("                    if (scrollYOffset != 0 || tabsYOffset != 0) {",
+         "                    if (nelliAiFabView != null && scrollYOffset != nelliLastScrollOffset) {\n"
+         "                        nelliLastScrollOffset = scrollYOffset;\n"
+         "                        nelliAiFabView.setVisibility(View.GONE);\n"
+         "                        AndroidUtilities.cancelRunOnUIThread(nelliShowAiFab);\n"
+         "                        AndroidUtilities.runOnUIThread(nelliShowAiFab, 500);\n"
+         "                    }\n"
+         "                    if (scrollYOffset != 0 || tabsYOffset != 0) {"),
+    ],
+)
+changes.append("chats: Nelli AI button hides while the list scrolls, returns after it stops")
+
 for c in changes:
     print(c)
