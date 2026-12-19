@@ -391,5 +391,23 @@ patch(
 )
 changes.append("chats: chip strip starts at All on cold start; NelliField also written to nelligram-field.log")
 
+
+# 90. the square-pattern chat background: the theme's accent carries a pattern mask, and the
+#     wallpaper is built from it. Drop the mask so the background is the plain colour the theme
+#     asks for, with no translucent squares over the messages.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java",
+    [
+        ("            if (accent != null && !TextUtils.isEmpty(accent.patternSlug)) {\n"
+         "                final WallpaperBitmapHolder holder = WallpaperMaskStore.loadLocal(accent.patternSlug);\n"
+         "                accentMask = holder != null ? holder.bitmap : null;\n"
+         "            }\n",
+         "            // NelliGram: no pattern mask on the chat background - the large translucent\n"
+         "            // squares came from the theme's pattern, not from the wallpaper colour\n"
+         "            accentMask = null;\n"),
+    ],
+)
+changes.append("chat: plain background, no pattern mask")
+
 for c in changes:
     print(c)
