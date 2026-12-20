@@ -536,5 +536,106 @@ patch(
 )
 changes.append("updates: story strip cell uses the page colour, not the window colour")
 
+
+# 97. the last places a user can read the old name: the notification fallbacks (a hidden chat, a
+#     secret chat and the generic notification name all read "Telegram") and the beta app name.
+#     The remaining strings that mention Telegram in a sentence are about Telegram's own services
+#     and are left alone.
+patch(
+    "TMessagesProj/src/main/res/values/strings.xml",
+    [
+        ('<string name="NotificationHiddenName">Telegram</string>',
+         '<string name="NotificationHiddenName">NelliGram</string>'),
+        ('<string name="NotificationHiddenChatName">Telegram</string>',
+         '<string name="NotificationHiddenChatName">NelliGram</string>'),
+        ('<string name="SecretChatName">Telegram</string>',
+         '<string name="SecretChatName">NelliGram</string>'),
+        ('<string name="MapPreviewProviderTelegram">Telegram</string>',
+         '<string name="MapPreviewProviderTelegram">NelliGram</string>'),
+        ('<string name="AppNameBeta">Telegram Beta</string>',
+         '<string name="AppNameBeta">NelliGram Beta</string>'),
+    ],
+)
+changes.append("notifications: hidden, hidden chat and secret chat names read NelliGram")
+
+
+# 98. "Summarise my unread chats" now sends the app's own unread summary to the bot, because a bot
+#     cannot see the user's chats. Ten most recent unread, muted and archived skipped, one line per
+#     chat as "chat | sender | snippet" after a "/unread" marker line.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("                sendNelliAiPrompt(prompt);",
+         "                if (\"Summarise my unread chats\".equals(prompt)) {\n"
+         "                    sendNelliAiPrompt(nelliUnreadSummary());\n"
+         "                } else {\n"
+         "                    sendNelliAiPrompt(prompt);\n"
+         "                }"),
+        ("    private void sendNelliAiPrompt(String prompt) {",
+         "    // NelliGram: the unread summary the bot cannot build itself\n"
+         "    private String nelliUnreadSummary() {\n"
+         "        final StringBuilder sb = new StringBuilder(\"/unread\");\n"
+         "        final int now = (int) (System.currentTimeMillis() / 1000);\n"
+         "        int added = 0;\n"
+         "        final java.util.ArrayList<TLRPC.Dialog> all = new java.util.ArrayList<>(getMessagesController().dialogs);\n"
+         "        for (int a = 0; a < all.size() && added < 10; a++) {\n"
+         "            final TLRPC.Dialog dialog = all.get(a);\n"
+         "            if (dialog == null || dialog.id == 0 || dialog.folder_id == 1) {\n"
+         "                continue;\n"
+         "            }\n"
+         "            if (dialog.unread_count <= 0 && !dialog.unread_mark) {\n"
+         "                continue;\n"
+         "            }\n"
+         "            if (dialog.notify_settings != null && dialog.notify_settings.mute_until > now) {\n"
+         "                continue;\n"
+         "            }\n"
+         "            String name = \"\";\n"
+         "            String sender = \"\";\n"
+         "            if (dialog.id > 0) {\n"
+         "                final TLRPC.User u = getMessagesController().getUser(dialog.id);\n"
+         "                if (u != null) {\n"
+         "                    name = org.telegram.messenger.ContactsController.formatName(u.first_name, u.last_name);\n"
+         "                    sender = name;\n"
+         "                }\n"
+         "            } else {\n"
+         "                final TLRPC.Chat c = getMessagesController().getChat(-dialog.id);\n"
+         "                if (c != null) {\n"
+         "                    name = c.title;\n"
+         "                }\n"
+         "            }\n"
+         "            String snippet = \"\";\n"
+         "            final org.telegram.messenger.MessageObject mo = getMessagesController().dialogMessage.get(dialog.id);\n"
+         "            if (mo != null && mo.messageOwner != null) {\n"
+         "                final TLRPC.Message last = mo.messageOwner;\n"
+         "                if (last.from_id != null && last.from_id.user_id != 0) {\n"
+         "                    final TLRPC.User su = getMessagesController().getUser(last.from_id.user_id);\n"
+         "                    if (su != null) {\n"
+         "                        sender = org.telegram.messenger.ContactsController.formatName(su.first_name, su.last_name);\n"
+         "                    }\n"
+         "                }\n"
+         "                if (last.message != null) {\n"
+         "                    snippet = last.message.replace('\\n', ' ');\n"
+         "                }\n"
+         "            }\n"
+         "            if (snippet.length() > 120) {\n"
+         "                snippet = snippet.substring(0, 120);\n"
+         "            }\n"
+         "            if (name == null) {\n"
+         "                name = \"\";\n"
+         "            }\n"
+         "            if (sender == null) {\n"
+         "                sender = \"\";\n"
+         "            }\n"
+         "            sb.append('\\n').append(name).append(\" | \").append(sender).append(\" | \").append(snippet);\n"
+         "            added++;\n"
+         "        }\n"
+         "        return sb.toString();\n"
+         "    }\n"
+         "\n"
+         "    private void sendNelliAiPrompt(String prompt) {"),
+    ],
+)
+changes.append("nelli ai: summarise my unread chats sends a /unread summary to the bot")
+
 for c in changes:
     print(c)
