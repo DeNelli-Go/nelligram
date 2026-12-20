@@ -637,5 +637,37 @@ patch(
 )
 changes.append("nelli ai: summarise my unread chats sends a /unread summary to the bot")
 
+
+# 99. if the bot is not in his dialog list yet, the old path opened it and sent nothing, which made
+#     the first tap look broken. Open it, then try to resolve and send; say so if it cannot.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("        final TLRPC.User user = getMessagesController().getUser(bot);\n"
+         "        if (user == null) {\n"
+         "            getMessagesController().openByUserName(bot, DialogsActivity.this, 0);\n"
+         "            return;\n"
+         "        }",
+         "        TLRPC.User user = getMessagesController().getUser(bot);\n"
+         "        if (user == null) {\n"
+         "            // NelliGram: no dialog entry yet - open the bot, then send once it resolves\n"
+         "            getMessagesController().openByUserName(bot, DialogsActivity.this, 0);\n"
+         "            AndroidUtilities.runOnUIThread(() -> {\n"
+         "                final TLRPC.User late = getMessagesController().getUser(bot);\n"
+         "                if (late != null) {\n"
+         "                    final org.telegram.messenger.SendMessagesHelper.SendMessageParams lateParams = new org.telegram.messenger.SendMessagesHelper.SendMessageParams();\n"
+         "                    lateParams.message = prompt;\n"
+         "                    lateParams.peer = late.id;\n"
+         "                    org.telegram.messenger.SendMessagesHelper.getInstance(currentAccount).sendMessage(lateParams);\n"
+         "                } else {\n"
+         "                    BulletinFactory.of(DialogsActivity.this).createSimpleBulletin(R.raw.info, \"Nelli AI is not reachable yet - try again in a moment\").show();\n"
+         "                }\n"
+         "            }, 1500);\n"
+         "            return;\n"
+         "        }"),
+    ],
+)
+changes.append("nelli ai: first tap sends once the bot resolves, and says so if it cannot")
+
 for c in changes:
     print(c)
