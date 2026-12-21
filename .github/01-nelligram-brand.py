@@ -680,5 +680,25 @@ patch(
 )
 changes.append("nelli ai: first tap sends once the bot resolves, and says so if it cannot")
 
+
+# 101. the overflow menu on the chat list repeated the footer: Contacts and Calls are both one tap
+#     away on the tab bar, so they come out of the menu. Day Mode, New Group, Saved Messages and
+#     Settings stay.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("        io.addGap();\n"
+         "        io.add(R.drawable.msg_contacts, getString(R.string.Contacts), () -> {\n"
+         "            presentFragment(new ContactsActivity(null));\n"
+         "        });\n"
+         "        io.add(R.drawable.msg_calls, getString(R.string.Calls), () -> {\n"
+         "            presentFragment(new CallLogActivity());\n"
+         "        });\n"
+         "        io.addGap();\n",
+         "        // NelliGram: Contacts and Calls live on the footer, so the menu does not repeat them\n"),
+    ],
+)
+changes.append("menu: Contacts and Calls removed, they are on the footer")
+
 for c in changes:
     print(c)
