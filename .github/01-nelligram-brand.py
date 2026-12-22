@@ -875,5 +875,26 @@ patch(
 )
 changes.append("chat: pinned bar title and line in theme-aware greens, clear of the bar behind them")
 
+
+# 108. while a photo is still coming down the cell draws a cancel cross in the middle of the box,
+#     which on an empty or blurred photo reads as a picture that failed rather than one on its way -
+#     he reported it twice from two different screens. Leave the ring to carry the progress and keep
+#     the cross for videos, documents and every other media, where it is a button he uses.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java",
+    [
+        ("                    } else if (buttonState == 1) {\n"
+         "                        return MediaActionDrawable.ICON_CANCEL;\n"
+         "                    } else if (buttonState == 2) {\n"
+         "                        return MediaActionDrawable.ICON_PLAY;",
+         "                    } else if (buttonState == 1) {\n"
+         "                        // NelliGram: a photo that is downloading shows its ring, not a cross\n"
+         "                        return drawPhotoImage && currentMessageObject != null && currentMessageObject.type == MessageObject.TYPE_PHOTO ? MediaActionDrawable.ICON_NONE : MediaActionDrawable.ICON_CANCEL;\n"
+         "                    } else if (buttonState == 2) {\n"
+         "                        return MediaActionDrawable.ICON_PLAY;"),
+    ],
+)
+changes.append("chat: a photo that is downloading shows its ring, not a cancel cross")
+
 for c in changes:
     print(c)
