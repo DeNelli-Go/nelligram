@@ -700,5 +700,47 @@ patch(
 )
 changes.append("menu: Contacts and Calls removed, they are on the footer")
 
+
+# 102. the header band: the search bar fades out on scroll and its height stayed reserved, leaving an
+#     empty strip above the chips. Reclaim the height as it fades - the chips move up by the same
+#     amount and the list's top padding follows them - so nothing is left above the first row.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("        fragmentSearchField.setAlpha(alpha);\n"
+         "        fragmentSearchField.setVisibility(alpha > 0 ? View.VISIBLE : View.GONE);",
+         "        fragmentSearchField.setAlpha(alpha);\n"
+         "        fragmentSearchField.setVisibility(alpha > 0 ? View.VISIBLE : View.GONE);\n"
+         "        // NelliGram: reclaim the faded search bar's height, so no band is left above the chips\n"
+         "        if (isNelliChatList() && viewPages != null) {\n"
+         "            final int nelliCollapse = (int) ((1f - alpha) * dp(SEARCH_FIELD_HEIGHT));\n"
+         "            if (filterTabsView != null) {\n"
+         "                filterTabsView.setTranslationY(-nelliCollapse);\n"
+         "            }\n"
+         "            for (int a = 0; a < viewPages.length; a++) {\n"
+         "                final DialogsRecyclerView nelliLv = viewPages[a] != null ? viewPages[a].listView : null;\n"
+         "                if (nelliLv == null) {\n"
+         "                    continue;\n"
+         "                }\n"
+         "                final int nelliWant = Math.max(0, nelliBaseTopPadding - nelliCollapse);\n"
+         "                if (nelliLv.getPaddingTop() != nelliWant) {\n"
+         "                    nelliLv.setPadding(nelliLv.getPaddingLeft(), nelliWant, nelliLv.getPaddingRight(), nelliLv.getPaddingBottom());\n"
+         "                }\n"
+         "            }\n"
+         "        }"),
+    ],
+)
+
+# 103. the footer band: 64dp of list bottom padding was more than the buttons need, so it read as an
+#     empty strip between the last row and the tab bar. Halve it.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("                final int nelliBottom = Math.max(nelliList.getPaddingBottom(), AndroidUtilities.dp(64));",
+         "                final int nelliBottom = Math.max(nelliList.getPaddingBottom(), AndroidUtilities.dp(24));"),
+    ],
+)
+changes.append("chats: header band reclaimed as the search bar fades; footer band halved")
+
 for c in changes:
     print(c)
