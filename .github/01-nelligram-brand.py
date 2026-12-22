@@ -856,5 +856,24 @@ patch(
 )
 changes.append("chat: an empty photo box shows a loading ring or a download arrow, not a bare cross")
 
+
+# 107. the pinned-message bar sits on the blurred green chat header, so the brand green it draws
+#     its title in came out as green on green - the label was there but had nothing to stand
+#     against. Pick the two lines' colours from the theme instead: pale greens in the dark theme,
+#     deep greens on the light one, both well clear of the bar behind them.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java",
+    [
+        ("            ThemeBind.textColor(pinnedNameTextView[a], Theme.key_chat_topPanelTitle, getResourceProvider());",
+         "            ThemeBind.textColor(pinnedNameTextView[a], Theme.key_chat_topPanelTitle, getResourceProvider());\n"
+         "            // NelliGram: the bar is a green blur, so the brand green on it was green on green\n"
+         "            pinnedNameTextView[a].setTextColor(Theme.isCurrentThemeDark() ? 0xffb6f7d4 : 0xff0a5c43);"),
+        ("            ThemeBind.textColor(pinnedMessageTextView[a], Theme.key_chat_topPanelMessage, getResourceProvider());",
+         "            ThemeBind.textColor(pinnedMessageTextView[a], Theme.key_chat_topPanelMessage, getResourceProvider());\n"
+         "            pinnedMessageTextView[a].setTextColor(Theme.isCurrentThemeDark() ? 0xffe2fbee : 0xff1d4d3c);"),
+    ],
+)
+changes.append("chat: pinned bar title and line in theme-aware greens, clear of the bar behind them")
+
 for c in changes:
     print(c)
