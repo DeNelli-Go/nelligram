@@ -761,5 +761,37 @@ patch(
 )
 changes.append("tabs: badge shrinks for three-digit counts")
 
+
+# 105. the list inset was arithmetic: the action bar plus a fixed search height plus the chip
+#     strip, which only lines up while the header sits exactly where the sum assumes. The archived
+#     row showed the error first - at rest it drew a full row starting above the chips and lost its
+#     lower half behind them, and once the header collapsed the first chat row did the same. Take
+#     the inset from where the chips actually are on screen instead, so the list always begins at
+#     the strip's lower edge whatever the header is doing.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("            if (nelliChips != null && nelliChips.getVisibility() == View.VISIBLE) {\n"
+         "                t += (int) (dp(NELLI_CHIPS_HEIGHT) * nelliChips.getAlpha());\n"
+         "                additionalPadding += (int) (dp(NELLI_CHIPS_HEIGHT) * nelliChips.getAlpha());\n"
+         "            }",
+         "            if (nelliChips != null && nelliChips.getVisibility() == View.VISIBLE) {\n"
+         "                // NelliGram: measured from the strip itself, not assumed from the header's\n"
+         "                // height, so the list starts at the strip's lower edge in every state and no\n"
+         "                // row - the archived one included - can be drawn behind it\n"
+         "                final int[] nelliChipPos = new int[2];\n"
+         "                nelliChips.getLocationInWindow(nelliChipPos);\n"
+         "                final int[] nelliSelfPos = new int[2];\n"
+         "                getLocationInWindow(nelliSelfPos);\n"
+         "                final int nelliChipsBottom = nelliChipPos[1] + nelliChips.getHeight() - nelliSelfPos[1];\n"
+         "                if (nelliChipsBottom > 0 && nelliChipsBottom != t) {\n"
+         "                    additionalPadding += nelliChipsBottom - t;\n"
+         "                    t = nelliChipsBottom;\n"
+         "                }\n"
+         "            }"),
+    ],
+)
+changes.append("chats: list inset measured from the chip strip, so the archived row sits below it")
+
 for c in changes:
     print(c)
