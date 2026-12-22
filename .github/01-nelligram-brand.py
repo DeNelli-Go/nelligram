@@ -793,5 +793,68 @@ patch(
 )
 changes.append("chats: list inset measured from the chip strip, so the archived row sits below it")
 
+
+# 106. a photo box with nothing in it yet drew the progress glyph on its own, and at that size the
+#     glyph reads as a broken cross in an empty black box - no size, no progress, nothing that says
+#     the picture is on its way. Draw the state ourselves: a ring while the file is coming down, a
+#     download arrow when it is not, so a stalled photo never looks like one that is loading and the
+#     box keeps its size either way. Photos only: on a video that slot carries the play button and
+#     on a document the file icon, so both keep what they have.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java",
+    [
+        ("    protected void drawRadialProgress(Canvas canvas) {",
+         "    private final RectF nelliMediaRect = new RectF();\n"
+         "    private final Paint nelliMediaPaint = new Paint(Paint.ANTI_ALIAS_FLAG);\n"
+         "    private final Path nelliMediaPath = new Path();\n"
+         "    private void nelliDrawPhotoLoading(Canvas canvas) {\n"
+         "        // NelliGram: an empty photo box says what it is doing. A ring while the file is\n"
+         "        // coming down, a download arrow when it is not, so the two never look alike and\n"
+         "        // neither reads as the broken cross this slot used to show.\n"
+         "        final float cx = photoImage.getCenterX();\n"
+         "        final float cy = photoImage.getCenterY();\n"
+         "        final float r = dp(13);\n"
+         "        nelliMediaPaint.setColor(getThemedColor(Theme.key_chat_mediaProgress));\n"
+         "        nelliMediaPaint.setAlpha((int) (255 * radialProgressAlpha));\n"
+         "        boolean nelliLoading = false;\n"
+         "        final String nelliName = getFilename();\n"
+         "        if (nelliName != null) {\n"
+         "            nelliLoading = FileLoader.getInstance(currentAccount).isLoadingFile(nelliName);\n"
+         "        }\n"
+         "        if (nelliLoading) {\n"
+         "            nelliMediaPaint.setStyle(Paint.Style.STROKE);\n"
+         "            nelliMediaPaint.setStrokeWidth(dp(2.5f));\n"
+         "            nelliMediaPaint.setStrokeCap(Paint.Cap.ROUND);\n"
+         "            nelliMediaRect.set(cx - r, cy - r, cx + r, cy + r);\n"
+         "            canvas.drawArc(nelliMediaRect, -90f, 270f, false, nelliMediaPaint);\n"
+         "        } else {\n"
+         "            nelliMediaPaint.setStyle(Paint.Style.FILL);\n"
+         "            canvas.drawRect(cx - dp(1.5f), cy - dp(8), cx + dp(1.5f), cy + dp(2), nelliMediaPaint);\n"
+         "            nelliMediaPath.rewind();\n"
+         "            nelliMediaPath.moveTo(cx - dp(6), cy + dp(1));\n"
+         "            nelliMediaPath.lineTo(cx + dp(6), cy + dp(1));\n"
+         "            nelliMediaPath.lineTo(cx, cy + dp(8));\n"
+         "            nelliMediaPath.close();\n"
+         "            canvas.drawPath(nelliMediaPath, nelliMediaPaint);\n"
+         "        }\n"
+         "    }\n"
+         "\n"
+         "    protected void drawRadialProgress(Canvas canvas) {"),
+        ("        radialProgress.draw(canvas);\n"
+         "\n"
+         "        if (withPeriod) {",
+         "        if (!withPeriod && drawPhotoImage && currentMessageObject != null\n"
+         "                && currentMessageObject.type == MessageObject.TYPE_PHOTO\n"
+         "                && !photoImage.hasBitmapImage() && !currentMessageObject.needDrawBluredPreview()) {\n"
+         "            nelliDrawPhotoLoading(canvas);\n"
+         "        } else {\n"
+         "            radialProgress.draw(canvas);\n"
+         "        }\n"
+         "\n"
+         "        if (withPeriod) {"),
+    ],
+)
+changes.append("chat: an empty photo box shows a loading ring or a download arrow, not a bare cross")
+
 for c in changes:
     print(c)
