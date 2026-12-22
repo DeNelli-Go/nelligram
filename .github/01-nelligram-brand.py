@@ -742,5 +742,24 @@ patch(
 )
 changes.append("chats: header band reclaimed as the search bar fades; footer band halved")
 
+
+# 104. the tab badge was sized for two digits, so 439 was wider than its pill and ran over the icon.
+#     Three digits and up get a smaller glyph and tighter side padding, so the pill stays inside the
+#     space the label gives it.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java",
+    [
+        ("            textPaint.setTextSize(AndroidUtilities.dpf2(11));\n"
+         "            textPaint.setTypeface(AndroidUtilities.bold());\n"
+         "            counterWidth = Math.max(dp(HEIGHT_DP - 10), textPaint.measureText(this.count)) + dp(10);",
+         "            // NelliGram: three-digit counts get a smaller glyph and tighter padding, so the\n"
+         "            // badge stays inside its space instead of running over the icon\n"
+         "            textPaint.setTextSize(AndroidUtilities.dpf2(count >= 100 ? 9 : 11));\n"
+         "            textPaint.setTypeface(AndroidUtilities.bold());\n"
+         "            counterWidth = Math.max(dp(HEIGHT_DP - 10), textPaint.measureText(this.count)) + dp(count >= 100 ? 6 : 10);"),
+    ],
+)
+changes.append("tabs: badge shrinks for three-digit counts")
+
 for c in changes:
     print(c)
