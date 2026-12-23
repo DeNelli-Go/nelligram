@@ -896,5 +896,21 @@ patch(
 )
 changes.append("chat: a photo that is downloading shows its ring, not a cancel cross")
 
+
+# 109. the list ended inside the footer: at rest the last row was cut through the middle by the tab
+#     bar, and the two floating buttons sat over the time and badge of the rows below them. 103 took
+#     the padding down to 24dp, which was less than the bar's own height. Clear both buttons, so the
+#     last row always comes to rest above the sparkle and nothing has to be read through a button.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java",
+    [
+        ("                final int nelliBottom = Math.max(nelliList.getPaddingBottom(), AndroidUtilities.dp(24));",
+         "                // NelliGram: the list comes to rest above the floating buttons, so the last\n"
+         "                // row is never cut by the tab bar and no time or badge is read through one\n"
+         "                final int nelliBottom = Math.max(nelliList.getPaddingBottom(), AndroidUtilities.dp(MAIN_TABS_HEIGHT + 74 + 40 + 8) + AndroidUtilities.navigationBarHeight);"),
+    ],
+)
+changes.append("chats: list ends above the floating buttons, not under the tab bar")
+
 for c in changes:
     print(c)
