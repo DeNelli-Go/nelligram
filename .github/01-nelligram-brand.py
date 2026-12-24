@@ -912,5 +912,19 @@ patch(
 )
 changes.append("chats: list ends above the floating buttons, not under the tab bar")
 
+
+# 110. the viewer drew the same cancel cross in the middle of a photo that was still coming down,
+#     on top of a blurred preview, so the picture read as broken while it was loading. Show the
+#     download glyph instead and let the arc that already runs around it carry the progress.
+patch(
+    "TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java",
+    [
+        ("                    ContextCompat.getDrawable(parentActivity, R.drawable.cancel_big), // PROGRESS_CANCEL",
+         "                    // NelliGram: a photo on its way shows the download glyph, not a cancel cross\n"
+         "                    ContextCompat.getDrawable(parentActivity, R.drawable.load_big), // PROGRESS_CANCEL"),
+    ],
+)
+changes.append("viewer: a downloading photo shows the download glyph, not a cancel cross")
+
 for c in changes:
     print(c)
